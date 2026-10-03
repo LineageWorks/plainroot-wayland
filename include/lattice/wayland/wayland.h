@@ -90,6 +90,7 @@ enum lattice_wayland_event_type_v1 {
   LATTICE_WAYLAND_EVENT_POINTER_BUTTON = 15,
   LATTICE_WAYLAND_EVENT_POINTER_AXIS = 16,
   LATTICE_WAYLAND_EVENT_KEYBOARD_REPEAT_INFO = 17,
+  LATTICE_WAYLAND_EVENT_WINDOW_FRAME_READY = 18,
 };
 
 enum lattice_wayland_event_flags_v1 {
@@ -197,6 +198,11 @@ LATTICE_WAYLAND_API int lattice_wayland_window_set_title(
     lattice_wayland_window *window, const char *title);
 LATTICE_WAYLAND_API int lattice_wayland_window_set_minimum_size(
     lattice_wayland_window *window, uint32_t width, uint32_t height);
+/* Request one compositor paced frame. The matching
+ * WINDOW_FRAME_READY event is queued by display dispatch, never delivered
+ * from inside the Wayland callback. Only one request may be outstanding. */
+LATTICE_WAYLAND_API int lattice_wayland_window_request_frame(
+    lattice_wayland_window *window);
 
 /* Borrowed integration handles for graphics backends such as Vulkan. They are
  * valid only while their owning display/window is alive and must not be

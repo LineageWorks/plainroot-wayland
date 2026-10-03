@@ -31,6 +31,11 @@ const wl_surface_listener &surface_protocol_listener() {
   return listener;
 }
 
+const wl_callback_listener &frame_protocol_listener() {
+  static const wl_callback_listener listener = {surface_frame_done};
+  return listener;
+}
+
 void destroy_window(lattice_wayland_window *window) noexcept {
   if (window == nullptr) return;
   auto *display = window->display;
@@ -48,6 +53,10 @@ void destroy_window(lattice_wayland_window *window) noexcept {
   if (window->toplevel != nullptr) {
     xdg_toplevel_destroy(window->toplevel);
     window->toplevel = nullptr;
+  }
+  if (window->frame_callback != nullptr) {
+    wl_callback_destroy(window->frame_callback);
+    window->frame_callback = nullptr;
   }
   if (window->xdg != nullptr) {
     xdg_surface_destroy(window->xdg);
@@ -143,6 +152,15 @@ void surface_preferred_scale(void *data, wl_surface *, int32_t scale) {
 
 void surface_preferred_transform(void *, wl_surface *, uint32_t) {}
 
+void surface_frame_done(void *data, wl_callback *callback, uint32_t) {
+  auto *window = static_cast<lattice_wayland_window *>(data);
+  if (window == nullptr || window->frame_callback != callback) return;
+  window->frame_callback = nullptr;
+  wl_callback_destroy(callback);
+  enqueue(window->display,
+          make_event(LATTICE_WAYLAND_EVENT_WINDOW_FRAME_READY, window->id));
+}
+
 void update_window_scale(lattice_wayland_window *window) {
   if (window == nullptr || window->display == nullptr) return;
   float scale = window->preferred_scale > 0
@@ -155,8 +173,13 @@ void update_window_scale(lattice_wayland_window *window) {
         scale = std::max(scale, static_cast<float>(output->second->scale));
     }
   }
+  if (window->surface != nullptr && wl_surface_get_version(window->surface) < 3)
+    scale = 1.0F;
   if (scale == window->scale) return;
   window->scale = scale;
+  if (window->surface != nullptr)
+    wl_surface_set_buffer_scale(window->surface,
+                                std::max(1, static_cast<int32_t>(scale)));
   ++window->generation;
   auto event = make_event(LATTICE_WAYLAND_EVENT_WINDOW_SCALE_CHANGED,
                           window->id);

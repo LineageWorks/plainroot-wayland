@@ -41,6 +41,7 @@ struct lattice_wayland_window {
   lattice_wayland_display *display = nullptr;
   uint64_t id = 0;
   wl_surface *surface = nullptr;
+  wl_callback *frame_callback = nullptr;
   xdg_surface *xdg = nullptr;
   xdg_toplevel *toplevel = nullptr;
   uint32_t width = 800;
@@ -136,6 +137,9 @@ void surface_leave(void *data, wl_surface *surface, wl_output *output);
 void surface_preferred_scale(void *data, wl_surface *surface, int32_t scale);
 void surface_preferred_transform(void *data, wl_surface *surface,
                                  uint32_t transform);
+void surface_frame_done(void *data, wl_callback *callback,
+                        uint32_t callback_data);
+const wl_callback_listener &frame_protocol_listener();
 
 void seat_capabilities(void *data, wl_seat *seat, uint32_t capabilities);
 void seat_name(void *data, wl_seat *seat, const char *name);

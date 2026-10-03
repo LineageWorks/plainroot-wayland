@@ -23,6 +23,14 @@ created from it. Native display/surface pointers are available as borrowed
 `void *` integration handles for graphics backends; callers must not destroy
 them or use them from another thread.
 
+Window state and configure events report logical surface dimensions. The
+window scale reports the integer buffer scale selected from the surface's
+preferred scale or entered outputs. `lattice_wayland_window_request_frame()`
+requests one compositor paced frame; dispatch queues a
+`LATTICE_WAYLAND_EVENT_WINDOW_FRAME_READY` event, leaving the application to
+render after it drains the event queue. At scales above one, the library sets
+the Wayland surface buffer scale before the next committed buffer.
+
 ## Build
 
 Dependencies are `wayland-client`, `wayland-protocols`, `wayland-scanner`, and

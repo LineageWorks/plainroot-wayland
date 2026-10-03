@@ -182,6 +182,23 @@ int lattice_wayland_window_set_minimum_size(lattice_wayland_window *window,
   return 1;
 }
 
+int lattice_wayland_window_request_frame(lattice_wayland_window *window) {
+  if (window == nullptr || window->surface == nullptr ||
+      window->frame_callback != nullptr || !window->configured ||
+      !lattice::wayland::internal::owner_thread(window->display))
+    return 0;
+  auto *callback = wl_surface_frame(window->surface);
+  if (callback == nullptr) return 0;
+  if (wl_callback_add_listener(callback,
+                               &lattice::wayland::internal::frame_protocol_listener(),
+                               window) != 0) {
+    wl_callback_destroy(callback);
+    return 0;
+  }
+  window->frame_callback = callback;
+  return 1;
+}
+
 void *lattice_wayland_window_native_surface(lattice_wayland_window *window) {
   if (window == nullptr ||
       !lattice::wayland::internal::owner_thread(window->display))
