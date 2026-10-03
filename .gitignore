@@ -1,0 +1,4 @@
+/builddir/
+/build-probe/
+*.core
+core

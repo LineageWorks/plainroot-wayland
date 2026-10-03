@@ -1,0 +1,180 @@
+#ifndef LATTICE_WAYLAND_INTERNAL_HPP
+#define LATTICE_WAYLAND_INTERNAL_HPP
+
+#include <lattice/wayland/wayland.h>
+
+#include "xdg-shell-client-protocol.h"
+
+#include <wayland-client.h>
+#include <xkbcommon/xkbcommon.h>
+
+#include <cstdint>
+#include <deque>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <thread>
+#include <unordered_map>
+
+struct lattice_wayland_output_state {
+  lattice_wayland_display *display = nullptr;
+  uint32_t global_name = 0;
+  uint32_t version = 1;
+  uint64_t id = 0;
+  wl_output *object = nullptr;
+  int32_t x = 0;
+  int32_t y = 0;
+  int32_t width = 0;
+  int32_t height = 0;
+  int32_t refresh = 0;
+  int32_t transform = WL_OUTPUT_TRANSFORM_NORMAL;
+  uint32_t scale = 1;
+  bool ready = false;
+  std::string name;
+  std::string description;
+  std::string make;
+  std::string model;
+};
+
+struct lattice_wayland_window {
+  lattice_wayland_display *display = nullptr;
+  uint64_t id = 0;
+  wl_surface *surface = nullptr;
+  xdg_surface *xdg = nullptr;
+  xdg_toplevel *toplevel = nullptr;
+  uint32_t width = 800;
+  uint32_t height = 600;
+  uint32_t minimum_width = 0;
+  uint32_t minimum_height = 0;
+  float scale = 1.0F;
+  int32_t preferred_scale = 0;
+  uint64_t generation = 1;
+  bool configured = false;
+  bool close_requested = false;
+  bool keyboard_focused = false;
+  bool pointer_entered = false;
+  int32_t pending_width = 0;
+  int32_t pending_height = 0;
+  std::set<uint64_t> entered_outputs;
+  std::string title;
+  std::string app_id;
+};
+
+struct lattice_wayland_display {
+  wl_display *connection = nullptr;
+  wl_registry *registry = nullptr;
+  wl_compositor *compositor = nullptr;
+  xdg_wm_base *wm_base = nullptr;
+  wl_seat *seat = nullptr;
+  uint32_t seat_global_name = 0;
+  wl_pointer *pointer = nullptr;
+  wl_keyboard *keyboard = nullptr;
+  xkb_context *xkb = nullptr;
+  xkb_keymap *keymap = nullptr;
+  xkb_state *key_state = nullptr;
+  uint64_t next_window_id = 1;
+  uint64_t next_output_id = 1;
+  std::thread::id owner_thread;
+  std::map<uint64_t, std::unique_ptr<lattice_wayland_output_state>> outputs;
+  std::unordered_map<uint32_t, uint64_t> output_globals;
+  std::unordered_map<wl_output *, uint64_t> output_objects;
+  std::map<uint64_t, std::unique_ptr<lattice_wayland_window>> windows;
+  std::unordered_map<wl_surface *, lattice_wayland_window *> surfaces;
+  std::deque<lattice_wayland_event_v1> events;
+  lattice_wayland_window *keyboard_window = nullptr;
+  lattice_wayland_window *pointer_window = nullptr;
+  double pointer_x = 0.0;
+  double pointer_y = 0.0;
+  bool event_allocation_failed = false;
+};
+
+namespace lattice::wayland::internal {
+
+void set_error(char *buffer, size_t size, const char *message);
+void set_error(char *buffer, size_t size, const std::string &message);
+bool owner_thread(const lattice_wayland_display *display);
+void enqueue(lattice_wayland_display *display,
+             const lattice_wayland_event_v1 &event) noexcept;
+lattice_wayland_event_v1 make_event(uint32_t type,
+                                    uint64_t window_id = 0,
+                                    uint64_t output_id = 0) noexcept;
+void update_window_scale(lattice_wayland_window *window);
+void destroy_window(lattice_wayland_window *window) noexcept;
+const xdg_surface_listener &xdg_surface_protocol_listener();
+const xdg_toplevel_listener &toplevel_protocol_listener();
+const wl_surface_listener &surface_protocol_listener();
+void remove_output(lattice_wayland_display *display, uint32_t global_name);
+void update_seat(lattice_wayland_display *display, uint32_t capabilities);
+
+void registry_global(void *data, wl_registry *registry, uint32_t name,
+                     const char *interface, uint32_t version);
+void registry_global_remove(void *data, wl_registry *registry, uint32_t name);
+void output_geometry(void *data, wl_output *output, int32_t x, int32_t y,
+                     int32_t physical_width, int32_t physical_height,
+                     int32_t subpixel, const char *make, const char *model,
+                     int32_t transform);
+void output_mode(void *data, wl_output *output, uint32_t flags, int32_t width,
+                 int32_t height, int32_t refresh);
+void output_done(void *data, wl_output *output);
+void output_scale(void *data, wl_output *output, int32_t factor);
+void output_name(void *data, wl_output *output, const char *name);
+void output_description(void *data, wl_output *output,
+                        const char *description);
+
+void wm_ping(void *data, xdg_wm_base *wm_base, uint32_t serial);
+void surface_configure(void *data, xdg_surface *surface, uint32_t serial);
+void toplevel_configure(void *data, xdg_toplevel *toplevel, int32_t width,
+                        int32_t height, wl_array *states);
+void toplevel_close(void *data, xdg_toplevel *toplevel);
+void toplevel_configure_bounds(void *data, xdg_toplevel *toplevel,
+                               int32_t width, int32_t height);
+void toplevel_wm_capabilities(void *data, xdg_toplevel *toplevel,
+                              wl_array *capabilities);
+void surface_enter(void *data, wl_surface *surface, wl_output *output);
+void surface_leave(void *data, wl_surface *surface, wl_output *output);
+void surface_preferred_scale(void *data, wl_surface *surface, int32_t scale);
+void surface_preferred_transform(void *data, wl_surface *surface,
+                                 uint32_t transform);
+
+void seat_capabilities(void *data, wl_seat *seat, uint32_t capabilities);
+void seat_name(void *data, wl_seat *seat, const char *name);
+const wl_keyboard_listener &keyboard_protocol_listener();
+const wl_pointer_listener &pointer_protocol_listener();
+void keyboard_keymap(void *data, wl_keyboard *keyboard, uint32_t format,
+                     int32_t fd, uint32_t size);
+void keyboard_enter(void *data, wl_keyboard *keyboard, uint32_t serial,
+                    wl_surface *surface, wl_array *keys);
+void keyboard_leave(void *data, wl_keyboard *keyboard, uint32_t serial,
+                    wl_surface *surface);
+void keyboard_key(void *data, wl_keyboard *keyboard, uint32_t serial,
+                  uint32_t time, uint32_t key, uint32_t state);
+void keyboard_modifiers(void *data, wl_keyboard *keyboard, uint32_t serial,
+                        uint32_t depressed, uint32_t latched, uint32_t locked,
+                        uint32_t group);
+void keyboard_repeat_info(void *data, wl_keyboard *keyboard, int32_t rate,
+                          int32_t delay);
+void pointer_enter(void *data, wl_pointer *pointer, uint32_t serial,
+                   wl_surface *surface, wl_fixed_t x, wl_fixed_t y);
+void pointer_leave(void *data, wl_pointer *pointer, uint32_t serial,
+                   wl_surface *surface);
+void pointer_motion(void *data, wl_pointer *pointer, uint32_t time,
+                    wl_fixed_t x, wl_fixed_t y);
+void pointer_button(void *data, wl_pointer *pointer, uint32_t serial,
+                    uint32_t time, uint32_t button, uint32_t state);
+void pointer_axis(void *data, wl_pointer *pointer, uint32_t time,
+                  uint32_t axis, wl_fixed_t value);
+void pointer_frame(void *data, wl_pointer *pointer);
+void pointer_axis_source(void *data, wl_pointer *pointer, uint32_t source);
+void pointer_axis_stop(void *data, wl_pointer *pointer, uint32_t time,
+                       uint32_t axis);
+void pointer_axis_discrete(void *data, wl_pointer *pointer, uint32_t axis,
+                           int32_t discrete);
+void pointer_axis_value120(void *data, wl_pointer *pointer, uint32_t axis,
+                           int32_t value120);
+void pointer_axis_relative_direction(void *data, wl_pointer *pointer,
+                                     uint32_t axis, uint32_t direction);
+
+}  // namespace lattice::wayland::internal
+
+#endif

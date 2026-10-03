@@ -1,0 +1,85 @@
+project(
+  'lattice-wayland',
+  ['c', 'cpp'],
+  version: '0.1.0',
+  meson_version: '>= 1.3.0',
+  default_options: [
+    'warning_level=3',
+    'cpp_std=c++23',
+    'default_library=shared',
+  ],
+)
+
+wayland_dep = dependency('wayland-client', version: '>= 1.22')
+xkbcommon_dep = dependency('xkbcommon', version: '>= 1.0')
+wayland_protocols_dep = dependency('wayland-protocols', version: '>= 1.31')
+wayland_scanner = find_program('wayland-scanner')
+
+xdg_shell_xml = files(
+  wayland_protocols_dep.get_variable('pkgdatadir') /
+  'stable/xdg-shell/xdg-shell.xml',
+)
+xdg_shell_header = custom_target(
+  'xdg-shell-client-header',
+  input: xdg_shell_xml,
+  output: 'xdg-shell-client-protocol.h',
+  command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+)
+xdg_shell_code = custom_target(
+  'xdg-shell-private-code',
+  input: xdg_shell_xml,
+  output: 'xdg-shell-protocol.c',
+  command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
+)
+
+wayland_library = library(
+  'lattice-wayland',
+  [
+    'src/display.cpp',
+    'src/events.cpp',
+    'src/input.cpp',
+    'src/input_keyboard.cpp',
+    'src/input_pointer.cpp',
+    'src/output.cpp',
+    'src/window.cpp',
+    'src/window_events.cpp',
+    xdg_shell_header,
+    xdg_shell_code,
+  ],
+  dependencies: [wayland_dep, xkbcommon_dep],
+  include_directories: include_directories('include', '.'),
+  cpp_args: ['-DLATTICE_WAYLAND_BUILD', '-fvisibility-inlines-hidden'],
+  c_args: ['-fvisibility=hidden'],
+  version: meson.project_version(),
+  soversion: '0',
+  gnu_symbol_visibility: 'hidden',
+  link_args: ['-Wl,--version-script=' +
+    (meson.current_source_dir() / 'lattice-wayland.map')],
+  link_depends: files('lattice-wayland.map'),
+  install: true,
+)
+
+install_headers(
+  'include/lattice/wayland/wayland.h',
+  subdir: 'lattice/wayland',
+)
+
+pkg = import('pkgconfig')
+pkg.generate(
+  wayland_library,
+  name: 'lattice-wayland',
+  description: 'Compositor-neutral Wayland client, outputs, windows, and input',
+  version: meson.project_version(),
+  subdirs: '.',
+  requires_private: ['wayland-client >= 1.22', 'xkbcommon >= 1.0'],
+)
+
+if get_option('build_probe')
+  executable(
+    'lattice-wayland-probe',
+    'examples/probe.c',
+    link_with: wayland_library,
+    include_directories: include_directories('include'),
+    install: false,
+  )
+endif

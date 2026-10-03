@@ -1,0 +1,113 @@
+#include "internal.hpp"
+
+#include <algorithm>
+#include <cstring>
+
+namespace lattice::wayland::internal {
+
+void set_error(char *buffer, size_t size, const char *message) {
+  if (buffer == nullptr || size == 0) return;
+  const char *source = message == nullptr ? "unknown error" : message;
+  const size_t length = std::min(size - 1, std::strlen(source));
+  std::memcpy(buffer, source, length);
+  buffer[length] = '\0';
+}
+
+void set_error(char *buffer, size_t size, const std::string &message) {
+  set_error(buffer, size, message.c_str());
+}
+
+bool owner_thread(const lattice_wayland_display *display) {
+  return display != nullptr &&
+         display->owner_thread == std::this_thread::get_id();
+}
+
+lattice_wayland_event_v1 make_event(uint32_t type, uint64_t window_id,
+                                    uint64_t output_id) noexcept {
+  lattice_wayland_event_v1 event{};
+  event.struct_size = sizeof(event);
+  event.type = type;
+  event.window_id = window_id;
+  event.output_id = output_id;
+  return event;
+}
+
+void enqueue(lattice_wayland_display *display,
+             const lattice_wayland_event_v1 &event) noexcept {
+  if (display == nullptr) return;
+  try {
+    display->events.push_back(event);
+  } catch (...) {
+    display->event_allocation_failed = true;
+  }
+}
+
+}  // namespace lattice::wayland::internal
+
+extern "C" {
+
+uint32_t lattice_wayland_abi_version(void) {
+  return LATTICE_WAYLAND_ABI_VERSION;
+}
+
+int lattice_wayland_display_next_event(lattice_wayland_display *display,
+                                       lattice_wayland_event_v1 *event) {
+  if (display == nullptr || event == nullptr ||
+      event->struct_size < sizeof(lattice_wayland_event_v1) ||
+      !lattice::wayland::internal::owner_thread(display))
+    return 0;
+  if (display->events.empty()) return 0;
+  *event = display->events.front();
+  display->events.pop_front();
+  return 1;
+}
+
+size_t lattice_wayland_display_output_count(
+    const lattice_wayland_display *display) {
+  if (display == nullptr ||
+      !lattice::wayland::internal::owner_thread(display))
+    return 0;
+  return display->outputs.size();
+}
+
+int lattice_wayland_display_get_output(
+    const lattice_wayland_display *display, size_t index,
+    lattice_wayland_output_v1 *output) {
+  if (display == nullptr || output == nullptr ||
+      output->struct_size < sizeof(lattice_wayland_output_v1) ||
+      !lattice::wayland::internal::owner_thread(display) ||
+      index >= display->outputs.size())
+    return 0;
+  auto it = display->outputs.begin();
+  std::advance(it, static_cast<ptrdiff_t>(index));
+  const auto &source = *it->second;
+  output->output_id = source.id;
+  output->x = source.x;
+  output->y = source.y;
+  output->width_pixels = source.width > 0 ? source.width : 0;
+  output->height_pixels = source.height > 0 ? source.height : 0;
+  uint32_t logical_width = output->width_pixels / source.scale;
+  uint32_t logical_height = output->height_pixels / source.scale;
+  if (source.transform == WL_OUTPUT_TRANSFORM_90 ||
+      source.transform == WL_OUTPUT_TRANSFORM_270 ||
+      source.transform == WL_OUTPUT_TRANSFORM_FLIPPED_90 ||
+      source.transform == WL_OUTPUT_TRANSFORM_FLIPPED_270)
+    std::swap(logical_width, logical_height);
+  output->width_logical = logical_width;
+  output->height_logical = logical_height;
+  output->scale = source.scale;
+  output->refresh_millihertz = source.refresh;
+  output->transform = source.transform;
+  auto copy = [](char *destination, size_t capacity, const std::string &value) {
+    const size_t length = std::min(capacity - 1, value.size());
+    std::memcpy(destination, value.data(), length);
+    destination[length] = '\0';
+  };
+  copy(output->name, sizeof(output->name), source.name);
+  copy(output->description, sizeof(output->description), source.description);
+  copy(output->make, sizeof(output->make), source.make);
+  copy(output->model, sizeof(output->model), source.model);
+  return 1;
+}
+
+}  // extern "C"

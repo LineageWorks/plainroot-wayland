@@ -1,0 +1,2 @@
+option('build_probe', type: 'boolean', value: false,
+  description: 'Build the minimal Wayland client probe')

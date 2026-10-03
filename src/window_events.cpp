@@ -1,0 +1,169 @@
+#include "internal.hpp"
+
+#include <algorithm>
+
+namespace lattice::wayland::internal {
+
+const xdg_surface_listener &xdg_surface_protocol_listener() {
+  static const xdg_surface_listener listener = {
+      surface_configure,
+  };
+  return listener;
+}
+
+const xdg_toplevel_listener &toplevel_protocol_listener() {
+  static const xdg_toplevel_listener listener = {
+      toplevel_configure,
+      toplevel_close,
+      toplevel_configure_bounds,
+      toplevel_wm_capabilities,
+  };
+  return listener;
+}
+
+const wl_surface_listener &surface_protocol_listener() {
+  static const wl_surface_listener listener = {
+      surface_enter,
+      surface_leave,
+      surface_preferred_scale,
+      surface_preferred_transform,
+  };
+  return listener;
+}
+
+void destroy_window(lattice_wayland_window *window) noexcept {
+  if (window == nullptr) return;
+  auto *display = window->display;
+  if (display != nullptr) {
+    if (display->keyboard_window == window) {
+      display->keyboard_window = nullptr;
+      window->keyboard_focused = false;
+    }
+    if (display->pointer_window == window) {
+      display->pointer_window = nullptr;
+      window->pointer_entered = false;
+    }
+    if (window->surface != nullptr) display->surfaces.erase(window->surface);
+  }
+  if (window->toplevel != nullptr) {
+    xdg_toplevel_destroy(window->toplevel);
+    window->toplevel = nullptr;
+  }
+  if (window->xdg != nullptr) {
+    xdg_surface_destroy(window->xdg);
+    window->xdg = nullptr;
+  }
+  if (window->surface != nullptr) {
+    wl_surface_destroy(window->surface);
+    window->surface = nullptr;
+  }
+}
+
+void toplevel_configure(void *data, xdg_toplevel *, int32_t width,
+                        int32_t height, wl_array *) {
+  auto *window = static_cast<lattice_wayland_window *>(data);
+  if (window == nullptr) return;
+  window->pending_width = width;
+  window->pending_height = height;
+}
+
+void toplevel_close(void *data, xdg_toplevel *) {
+  auto *window = static_cast<lattice_wayland_window *>(data);
+  if (window == nullptr || window->close_requested) return;
+  window->close_requested = true;
+  enqueue(window->display,
+          make_event(LATTICE_WAYLAND_EVENT_WINDOW_CLOSE_REQUESTED, window->id));
+}
+
+void toplevel_configure_bounds(void *, xdg_toplevel *, int32_t, int32_t) {}
+void toplevel_wm_capabilities(void *, xdg_toplevel *, wl_array *) {}
+
+void surface_configure(void *data, xdg_surface *surface, uint32_t serial) {
+  auto *window = static_cast<lattice_wayland_window *>(data);
+  if (window == nullptr) return;
+  xdg_surface_ack_configure(surface, serial);
+  const uint32_t next_width = window->pending_width > 0
+                                  ? static_cast<uint32_t>(window->pending_width)
+                                  : window->width;
+  const uint32_t next_height = window->pending_height > 0
+                                   ? static_cast<uint32_t>(window->pending_height)
+                                   : window->height;
+  if (!window->configured || next_width != window->width ||
+      next_height != window->height)
+    ++window->generation;
+  window->width = next_width;
+  window->height = next_height;
+  window->configured = true;
+  auto event = make_event(LATTICE_WAYLAND_EVENT_WINDOW_CONFIGURED, window->id);
+  event.width = static_cast<int32_t>(window->width);
+  event.height = static_cast<int32_t>(window->height);
+  event.scale = window->scale;
+  enqueue(window->display, event);
+}
+
+void surface_enter(void *data, wl_surface *, wl_output *output_object) {
+  auto *window = static_cast<lattice_wayland_window *>(data);
+  if (window == nullptr || output_object == nullptr) return;
+  auto *display = window->display;
+  const auto found = display->output_objects.find(output_object);
+  if (found == display->output_objects.end()) return;
+  bool inserted = false;
+  try {
+    inserted = window->entered_outputs.insert(found->second).second;
+  } catch (...) {
+    display->event_allocation_failed = true;
+    return;
+  }
+  if (inserted) {
+    enqueue(display, make_event(LATTICE_WAYLAND_EVENT_WINDOW_OUTPUT_ENTER,
+                                window->id, found->second));
+    update_window_scale(window);
+  }
+}
+
+void surface_leave(void *data, wl_surface *, wl_output *output_object) {
+  auto *window = static_cast<lattice_wayland_window *>(data);
+  if (window == nullptr || output_object == nullptr) return;
+  auto *display = window->display;
+  const auto found = display->output_objects.find(output_object);
+  if (found == display->output_objects.end()) return;
+  if (window->entered_outputs.erase(found->second) != 0) {
+    enqueue(display, make_event(LATTICE_WAYLAND_EVENT_WINDOW_OUTPUT_LEAVE,
+                                window->id, found->second));
+    update_window_scale(window);
+  }
+}
+
+void surface_preferred_scale(void *data, wl_surface *, int32_t scale) {
+  auto *window = static_cast<lattice_wayland_window *>(data);
+  if (window == nullptr) return;
+  window->preferred_scale = scale > 0 ? scale : 0;
+  update_window_scale(window);
+}
+
+void surface_preferred_transform(void *, wl_surface *, uint32_t) {}
+
+void update_window_scale(lattice_wayland_window *window) {
+  if (window == nullptr || window->display == nullptr) return;
+  float scale = window->preferred_scale > 0
+                    ? static_cast<float>(window->preferred_scale)
+                    : 1.0F;
+  if (window->preferred_scale <= 0) {
+    for (const auto id : window->entered_outputs) {
+      const auto output = window->display->outputs.find(id);
+      if (output != window->display->outputs.end())
+        scale = std::max(scale, static_cast<float>(output->second->scale));
+    }
+  }
+  if (scale == window->scale) return;
+  window->scale = scale;
+  ++window->generation;
+  auto event = make_event(LATTICE_WAYLAND_EVENT_WINDOW_SCALE_CHANGED,
+                          window->id);
+  event.scale = scale;
+  event.width = static_cast<int32_t>(window->width);
+  event.height = static_cast<int32_t>(window->height);
+  enqueue(window->display, event);
+}
+
+}  // namespace lattice::wayland::internal

@@ -1,0 +1,222 @@
+#include "internal.hpp"
+
+#include <algorithm>
+#include <cstring>
+
+namespace lattice::wayland::internal {
+namespace {
+
+const wl_registry_listener registry_listener = {
+    registry_global,
+    registry_global_remove,
+};
+const xdg_wm_base_listener wm_listener = {
+    wm_ping,
+};
+const wl_output_listener output_listener = {
+    output_geometry,
+    output_mode,
+    output_done,
+    output_scale,
+    output_name,
+    output_description,
+};
+const wl_seat_listener seat_listener = {
+    seat_capabilities,
+    seat_name,
+};
+
+void output_changed(lattice_wayland_output_state *output) {
+  if (output == nullptr) return;
+  auto event = make_event(LATTICE_WAYLAND_EVENT_OUTPUT_CHANGED, 0, output->id);
+  enqueue(output->display, event);
+}
+
+}  // namespace
+
+void registry_global(void *data, wl_registry *registry, uint32_t name,
+                     const char *interface, uint32_t version) {
+  auto *display = static_cast<lattice_wayland_display *>(data);
+  if (display == nullptr || interface == nullptr) return;
+
+  if (std::strcmp(interface, wl_compositor_interface.name) == 0 &&
+      display->compositor == nullptr) {
+    const uint32_t bind_version =
+        std::min(version, static_cast<uint32_t>(wl_compositor_interface.version));
+    display->compositor = static_cast<wl_compositor *>(wl_registry_bind(
+        registry, name, &wl_compositor_interface, bind_version));
+    return;
+  }
+  if (std::strcmp(interface, xdg_wm_base_interface.name) == 0 &&
+      display->wm_base == nullptr) {
+    const uint32_t bind_version =
+        std::min(version, static_cast<uint32_t>(xdg_wm_base_interface.version));
+    display->wm_base = static_cast<xdg_wm_base *>(wl_registry_bind(
+        registry, name, &xdg_wm_base_interface, bind_version));
+    if (display->wm_base != nullptr)
+      xdg_wm_base_add_listener(display->wm_base, &wm_listener, display);
+    return;
+  }
+  if (std::strcmp(interface, wl_seat_interface.name) == 0 &&
+      display->seat == nullptr) {
+    const uint32_t bind_version =
+        std::min(version, static_cast<uint32_t>(wl_seat_interface.version));
+    display->seat = static_cast<wl_seat *>(wl_registry_bind(
+        registry, name, &wl_seat_interface, bind_version));
+    if (display->seat != nullptr) {
+      display->seat_global_name = name;
+      wl_seat_add_listener(display->seat, &seat_listener, display);
+    }
+    return;
+  }
+  if (std::strcmp(interface, wl_output_interface.name) != 0) return;
+
+  try {
+    auto output = std::make_unique<lattice_wayland_output_state>();
+    output->display = display;
+    output->global_name = name;
+    output->id = display->next_output_id++;
+    output->version =
+        std::min(version, static_cast<uint32_t>(wl_output_interface.version));
+    output->object = static_cast<wl_output *>(wl_registry_bind(
+        registry, name, &wl_output_interface, output->version));
+    if (output->object == nullptr) return;
+
+    const auto id = output->id;
+    if (wl_output_add_listener(output->object, &output_listener,
+                               output.get()) != 0) {
+      wl_output_destroy(output->object);
+      output->object = nullptr;
+      return;
+    }
+    wl_output *native_output = output->object;
+    try {
+      display->output_globals.emplace(name, id);
+      display->output_objects.emplace(native_output, id);
+      display->outputs.emplace(id, std::move(output));
+    } catch (...) {
+      const auto global_it = display->output_globals.find(name);
+      if (global_it != display->output_globals.end())
+        display->output_globals.erase(global_it);
+      const auto object_it = display->output_objects.find(native_output);
+      if (object_it != display->output_objects.end())
+        display->output_objects.erase(object_it);
+      wl_output_destroy(native_output);
+      display->event_allocation_failed = true;
+      return;
+    }
+    enqueue(display, make_event(LATTICE_WAYLAND_EVENT_OUTPUT_ADDED, 0, id));
+  } catch (...) {
+    display->event_allocation_failed = true;
+  }
+}
+
+void registry_global_remove(void *data, wl_registry *, uint32_t name) {
+  auto *display = static_cast<lattice_wayland_display *>(data);
+  if (display == nullptr) return;
+  remove_output(display, name);
+  if (display->seat != nullptr && display->seat_global_name == name) {
+    update_seat(display, 0);
+    wl_seat_destroy(display->seat);
+    display->seat = nullptr;
+    display->seat_global_name = 0;
+  }
+}
+
+void remove_output(lattice_wayland_display *display, uint32_t global_name) {
+  if (display == nullptr) return;
+  const auto global = display->output_globals.find(global_name);
+  if (global == display->output_globals.end()) return;
+  const uint64_t id = global->second;
+  const auto output_it = display->outputs.find(id);
+  if (output_it == display->outputs.end()) return;
+
+  auto *output = output_it->second.get();
+  if (output->object != nullptr) {
+    display->output_objects.erase(output->object);
+    wl_output_destroy(output->object);
+  }
+  display->output_globals.erase(global);
+  display->outputs.erase(output_it);
+
+  for (auto &[window_id, window] : display->windows) {
+    if (window->entered_outputs.erase(id) != 0) {
+      enqueue(display, make_event(LATTICE_WAYLAND_EVENT_WINDOW_OUTPUT_LEAVE,
+                                  window_id, id));
+      update_window_scale(window.get());
+    }
+  }
+  enqueue(display, make_event(LATTICE_WAYLAND_EVENT_OUTPUT_REMOVED, 0, id));
+}
+
+void output_geometry(void *data, wl_output *, int32_t x, int32_t y,
+                     int32_t, int32_t, int32_t, const char *make,
+                     const char *model, int32_t transform) {
+  auto *output = static_cast<lattice_wayland_output_state *>(data);
+  if (output == nullptr) return;
+  output->x = x;
+  output->y = y;
+  try {
+    output->make = make == nullptr ? "" : make;
+    output->model = model == nullptr ? "" : model;
+  } catch (...) {
+    output->display->event_allocation_failed = true;
+    return;
+  }
+  output->transform = transform;
+  if (output->version < 2) output_changed(output);
+}
+
+void output_mode(void *data, wl_output *, uint32_t flags, int32_t width,
+                 int32_t height, int32_t refresh) {
+  auto *output = static_cast<lattice_wayland_output_state *>(data);
+  if (output == nullptr || (flags & WL_OUTPUT_MODE_CURRENT) == 0) return;
+  output->width = width;
+  output->height = height;
+  output->refresh = refresh;
+  if (output->version < 2) output_changed(output);
+}
+
+void output_done(void *data, wl_output *) {
+  auto *output = static_cast<lattice_wayland_output_state *>(data);
+  if (output == nullptr) return;
+  output->ready = true;
+  output_changed(output);
+}
+
+void output_scale(void *data, wl_output *, int32_t factor) {
+  auto *output = static_cast<lattice_wayland_output_state *>(data);
+  if (output == nullptr) return;
+  output->scale = factor > 0 ? static_cast<uint32_t>(factor) : 1;
+  if (output->version < 2) output_changed(output);
+  for (auto &[id, window] : output->display->windows) {
+    if (window->entered_outputs.contains(output->id))
+      update_window_scale(window.get());
+  }
+}
+
+void output_name(void *data, wl_output *, const char *name) {
+  auto *output = static_cast<lattice_wayland_output_state *>(data);
+  if (output == nullptr) return;
+  try {
+    output->name = name == nullptr ? "" : name;
+  } catch (...) {
+    output->display->event_allocation_failed = true;
+  }
+}
+
+void output_description(void *data, wl_output *, const char *description) {
+  auto *output = static_cast<lattice_wayland_output_state *>(data);
+  if (output == nullptr) return;
+  try {
+    output->description = description == nullptr ? "" : description;
+  } catch (...) {
+    output->display->event_allocation_failed = true;
+  }
+}
+
+void wm_ping(void *, xdg_wm_base *wm_base, uint32_t serial) {
+  xdg_wm_base_pong(wm_base, serial);
+}
+
+}  // namespace lattice::wayland::internal

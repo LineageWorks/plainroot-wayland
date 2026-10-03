@@ -1,0 +1,6 @@
+LATTICE_WAYLAND_0.1 {
+  global:
+    lattice_wayland_*;
+  local:
+    *;
+};
