@@ -50,3 +50,7 @@ meson compile -C build-probe
 
 The public header is `<lattice/wayland/wayland.h>`. Meson/pkg-config consumers
 depend on `lattice-wayland >= 0.1.0`.
+
+## License
+
+Copyright © 2026 Alexei Nasra. This project is licensed under the GNU Lesser General Public License, version 3 or any later version. See [LICENSE](LICENSE) and [COPYING](COPYING).
