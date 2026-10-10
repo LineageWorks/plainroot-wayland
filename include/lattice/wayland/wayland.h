@@ -74,6 +74,9 @@ typedef struct lattice_wayland_layer_surface_options_v1 {
   uint32_t height;
   int32_t exclusive_zone;
   uint32_t keyboard_interactivity;
+  /* Optional logical-unit margins ordered top, right, bottom, left. Older
+   * v1 callers may omit this appended field. */
+  int32_t margins[4];
 } lattice_wayland_layer_surface_options_v1;
 
 typedef struct lattice_wayland_output_v1 {

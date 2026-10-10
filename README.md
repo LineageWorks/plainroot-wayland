@@ -33,7 +33,9 @@ the Wayland surface buffer scale before the next committed buffer.
 
 Layer surfaces use the same opaque lifecycle handle and frame events as
 toplevels. `lattice_wayland_layer_surface_create_v1()` accepts an output ID,
-layer, anchors, logical size, exclusive zone, and keyboard-interactivity mode.
+layer, anchors, logical size, exclusive zone, keyboard-interactivity mode, and
+optional margins in top/right/bottom/left order. Callers using the original
+v1 options size receive zero margins.
 The compositor's `wlr-layer-shell` implementation is required only when an
 application requests a layer surface.
 
@@ -55,7 +57,7 @@ meson compile -C build-probe
 ```
 
 The public header is `<lattice/wayland/wayland.h>`. Meson/pkg-config consumers
-depend on `lattice-wayland >= 0.2.0`.
+depend on `lattice-wayland >= 0.3.0`.
 
 ## License
 

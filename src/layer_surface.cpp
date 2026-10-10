@@ -1,7 +1,10 @@
 #include "internal.hpp"
 
+#include <algorithm>
 #include <climits>
+#include <cstddef>
 #include <cstring>
+#include <iterator>
 #include <memory>
 
 namespace lattice::wayland::internal {
@@ -51,10 +54,17 @@ extern "C" int lattice_wayland_layer_surface_create_v1(
     lattice_wayland_window **result, char *error_buffer,
     size_t error_buffer_size) {
   using namespace lattice::wayland::internal;
+  constexpr auto minimum_options_size =
+      offsetof(lattice_wayland_layer_surface_options_v1, margins);
+  const bool has_margin =
+      options != nullptr &&
+      options->struct_size >=
+          minimum_options_size + sizeof(options->margins);
   if (result != nullptr) *result = nullptr;
   if (display == nullptr || options == nullptr || result == nullptr ||
       !owner_thread(display) || display->compositor == nullptr ||
-      display->layer_shell == nullptr || options->struct_size < sizeof(*options)) {
+      display->layer_shell == nullptr ||
+      options->struct_size < minimum_options_size) {
     set_error(error_buffer, error_buffer_size,
               "layer surfaces require valid options and compositor support");
     return 0;
@@ -67,6 +77,9 @@ extern "C" int lattice_wayland_layer_surface_create_v1(
   if (options->layer > LATTICE_WAYLAND_LAYER_OVERLAY ||
       (options->anchors & ~valid_anchors) != 0 ||
       options->exclusive_zone < -1 ||
+      (has_margin &&
+       std::any_of(std::begin(options->margins), std::end(options->margins),
+                   [](int32_t margin) { return margin < 0; })) ||
       options->keyboard_interactivity >
           LATTICE_WAYLAND_LAYER_KEYBOARD_ON_DEMAND ||
       options->width > static_cast<uint32_t>(INT_MAX) ||
@@ -143,6 +156,11 @@ extern "C" int lattice_wayland_layer_surface_create_v1(
                                    options->height);
     zwlr_layer_surface_v1_set_exclusive_zone(window->layer_surface,
                                             options->exclusive_zone);
+    zwlr_layer_surface_v1_set_margin(
+        window->layer_surface, has_margin ? options->margins[0] : 0,
+        has_margin ? options->margins[1] : 0,
+        has_margin ? options->margins[2] : 0,
+        has_margin ? options->margins[3] : 0);
     zwlr_layer_surface_v1_set_keyboard_interactivity(
         window->layer_surface, options->keyboard_interactivity);
 
