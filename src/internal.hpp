@@ -4,6 +4,7 @@
 #include <lattice/wayland/wayland.h>
 
 #include "xdg-shell-client-protocol.h"
+#include "wlr-layer-shell-client-protocol.h"
 
 #include <wayland-client.h>
 #include <xkbcommon/xkbcommon.h>
@@ -44,6 +45,7 @@ struct lattice_wayland_window {
   wl_callback *frame_callback = nullptr;
   xdg_surface *xdg = nullptr;
   xdg_toplevel *toplevel = nullptr;
+  zwlr_layer_surface_v1 *layer_surface = nullptr;
   uint32_t width = 800;
   uint32_t height = 600;
   uint32_t minimum_width = 0;
@@ -67,6 +69,8 @@ struct lattice_wayland_display {
   wl_registry *registry = nullptr;
   wl_compositor *compositor = nullptr;
   xdg_wm_base *wm_base = nullptr;
+  zwlr_layer_shell_v1 *layer_shell = nullptr;
+  uint32_t layer_shell_version = 0;
   wl_seat *seat = nullptr;
   uint32_t seat_global_name = 0;
   wl_pointer *pointer = nullptr;
@@ -140,6 +144,11 @@ void surface_preferred_transform(void *data, wl_surface *surface,
 void surface_frame_done(void *data, wl_callback *callback,
                         uint32_t callback_data);
 const wl_callback_listener &frame_protocol_listener();
+const zwlr_layer_surface_v1_listener &layer_surface_protocol_listener();
+void layer_surface_configure(void *data, zwlr_layer_surface_v1 *surface,
+                             uint32_t serial, uint32_t width,
+                             uint32_t height);
+void layer_surface_closed(void *data, zwlr_layer_surface_v1 *surface);
 
 void seat_capabilities(void *data, wl_seat *seat, uint32_t capabilities);
 void seat_name(void *data, wl_seat *seat, const char *name);

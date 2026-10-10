@@ -25,6 +25,26 @@ extern "C" {
 typedef struct lattice_wayland_display lattice_wayland_display;
 typedef struct lattice_wayland_window lattice_wayland_window;
 
+enum lattice_wayland_layer_v1 {
+  LATTICE_WAYLAND_LAYER_BACKGROUND = 0,
+  LATTICE_WAYLAND_LAYER_BOTTOM = 1,
+  LATTICE_WAYLAND_LAYER_TOP = 2,
+  LATTICE_WAYLAND_LAYER_OVERLAY = 3,
+};
+
+enum lattice_wayland_layer_anchor_v1 {
+  LATTICE_WAYLAND_LAYER_ANCHOR_TOP = 1u << 0,
+  LATTICE_WAYLAND_LAYER_ANCHOR_BOTTOM = 1u << 1,
+  LATTICE_WAYLAND_LAYER_ANCHOR_LEFT = 1u << 2,
+  LATTICE_WAYLAND_LAYER_ANCHOR_RIGHT = 1u << 3,
+};
+
+enum lattice_wayland_layer_keyboard_interactivity_v1 {
+  LATTICE_WAYLAND_LAYER_KEYBOARD_NONE = 0,
+  LATTICE_WAYLAND_LAYER_KEYBOARD_EXCLUSIVE = 1,
+  LATTICE_WAYLAND_LAYER_KEYBOARD_ON_DEMAND = 2,
+};
+
 typedef struct lattice_wayland_display_options_v1 {
   uint32_t struct_size;
   /* Null uses the display selected by WAYLAND_DISPLAY and XDG_RUNTIME_DIR. */
@@ -40,6 +60,21 @@ typedef struct lattice_wayland_window_options_v1 {
   uint32_t minimum_width;
   uint32_t minimum_height;
 } lattice_wayland_window_options_v1;
+
+/* Layer surfaces are optional compositor capabilities. A zero width or
+ * height asks the compositor to size that dimension from opposing anchors.
+ * output_id zero lets the compositor choose an output. */
+typedef struct lattice_wayland_layer_surface_options_v1 {
+  uint32_t struct_size;
+  uint64_t output_id;
+  const char *namespace_name;
+  uint32_t layer;
+  uint32_t anchors;
+  uint32_t width;
+  uint32_t height;
+  int32_t exclusive_zone;
+  uint32_t keyboard_interactivity;
+} lattice_wayland_layer_surface_options_v1;
 
 typedef struct lattice_wayland_output_v1 {
   uint32_t struct_size;
@@ -186,6 +221,13 @@ LATTICE_WAYLAND_API int lattice_wayland_window_create(
     lattice_wayland_display *display,
     const lattice_wayland_window_options_v1 *options,
     lattice_wayland_window **window, char *error_buffer,
+    size_t error_buffer_size);
+/* Creates a layer-shell surface using the same opaque lifecycle handle as a
+ * toplevel window. Requires zwlr_layer_shell_v1 from the compositor. */
+LATTICE_WAYLAND_API int lattice_wayland_layer_surface_create_v1(
+    lattice_wayland_display *display,
+    const lattice_wayland_layer_surface_options_v1 *options,
+    lattice_wayland_window **surface, char *error_buffer,
     size_t error_buffer_size);
 LATTICE_WAYLAND_API void lattice_wayland_window_destroy(
     lattice_wayland_window *window);

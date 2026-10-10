@@ -2,19 +2,19 @@
 
 `lattice-wayland` is the compositor-neutral Wayland client layer for
 LatticeDesktop. It provides an initial versioned C API for display lifecycle,
-output snapshots, ordinary `xdg-shell` toplevels, configure/close events, and
-keyboard and pointer input. Output snapshots include compositor coordinates,
+output snapshots, ordinary `xdg-shell` toplevels, optional `wlr-layer-shell`
+surfaces, configure/close events, and keyboard and pointer input. Output
+snapshots include compositor coordinates,
 physical mode dimensions, integer scale, and derived logical dimensions. Its
 implementation is C++ behind opaque C handles;
 public headers do not include Wayland or XKB headers.
 
 The client targets Hyprland and other Wayland compositors without depending on
-compositor-specific IPC or protocols. The compositor owns window placement and
-tiling. `wl_output` metadata and compositor configure events drive output and
-window state. Layer-shell, fractional scaling, text-input methods, and
-touchpad-specific gestures are not implemented in this first slice; they will
-be added as optional, capability-detected support without making ordinary
-toplevels depend on them.
+compositor-specific IPC. The compositor owns toplevel placement and tiling.
+`wl_output` metadata and compositor configure events drive output and surface
+state. Layer-shell is detected as an optional capability; ordinary toplevels
+continue to work when it is unavailable. Fractional scaling, text-input
+methods, and touchpad-specific gestures remain future optional capabilities.
 
 Applications dispatch protocol events into a library-owned queue, then read
 them with `lattice_wayland_display_next_event()`. Application work therefore
@@ -30,6 +30,12 @@ requests one compositor paced frame; dispatch queues a
 `LATTICE_WAYLAND_EVENT_WINDOW_FRAME_READY` event, leaving the application to
 render after it drains the event queue. At scales above one, the library sets
 the Wayland surface buffer scale before the next committed buffer.
+
+Layer surfaces use the same opaque lifecycle handle and frame events as
+toplevels. `lattice_wayland_layer_surface_create_v1()` accepts an output ID,
+layer, anchors, logical size, exclusive zone, and keyboard-interactivity mode.
+The compositor's `wlr-layer-shell` implementation is required only when an
+application requests a layer surface.
 
 ## Build
 
@@ -49,7 +55,7 @@ meson compile -C build-probe
 ```
 
 The public header is `<lattice/wayland/wayland.h>`. Meson/pkg-config consumers
-depend on `lattice-wayland >= 0.1.0`.
+depend on `lattice-wayland >= 0.2.0`.
 
 ## License
 

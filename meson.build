@@ -1,7 +1,7 @@
 project(
   'lattice-wayland',
   ['c', 'cpp'],
-  version: '0.1.0',
+  version: '0.2.0',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -34,6 +34,20 @@ xdg_shell_code = custom_target(
   command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
 )
 
+layer_shell_xml = files('protocols/wlr-layer-shell-unstable-v1.xml')
+layer_shell_header = custom_target(
+  'wlr-layer-shell-client-header',
+  input: layer_shell_xml,
+  output: 'wlr-layer-shell-client-protocol.h',
+  command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+)
+layer_shell_code = custom_target(
+  'wlr-layer-shell-private-code',
+  input: layer_shell_xml,
+  output: 'wlr-layer-shell-protocol.c',
+  command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
+)
+
 wayland_library = library(
   'lattice-wayland',
   [
@@ -45,8 +59,11 @@ wayland_library = library(
     'src/output.cpp',
     'src/window.cpp',
     'src/window_events.cpp',
+    'src/layer_surface.cpp',
     xdg_shell_header,
     xdg_shell_code,
+    layer_shell_header,
+    layer_shell_code,
   ],
   dependencies: [wayland_dep, xkbcommon_dep],
   include_directories: include_directories('include', '.'),

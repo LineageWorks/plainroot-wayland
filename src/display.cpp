@@ -23,6 +23,13 @@ void destroy_display(lattice_wayland_display *display) noexcept {
     if (output->object != nullptr) wl_output_destroy(output->object);
   }
   display->outputs.clear();
+  if (display->layer_shell != nullptr) {
+    if (display->layer_shell_version >= 3)
+      zwlr_layer_shell_v1_destroy(display->layer_shell);
+    else
+      wl_proxy_destroy(reinterpret_cast<wl_proxy *>(display->layer_shell));
+    display->layer_shell = nullptr;
+  }
   if (display->wm_base != nullptr) xdg_wm_base_destroy(display->wm_base);
   if (display->compositor != nullptr)
     wl_compositor_destroy(display->compositor);

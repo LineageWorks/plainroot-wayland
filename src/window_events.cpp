@@ -50,6 +50,10 @@ void destroy_window(lattice_wayland_window *window) noexcept {
     }
     if (window->surface != nullptr) display->surfaces.erase(window->surface);
   }
+  if (window->layer_surface != nullptr) {
+    zwlr_layer_surface_v1_destroy(window->layer_surface);
+    window->layer_surface = nullptr;
+  }
   if (window->toplevel != nullptr) {
     xdg_toplevel_destroy(window->toplevel);
     window->toplevel = nullptr;
