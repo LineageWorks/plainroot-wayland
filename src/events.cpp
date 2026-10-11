@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstring>
 
-namespace lattice::wayland::internal {
+namespace plainroot::wayland::internal {
 
 void set_error(char *buffer, size_t size, const char *message) {
   if (buffer == nullptr || size == 0) return;
@@ -17,14 +17,14 @@ void set_error(char *buffer, size_t size, const std::string &message) {
   set_error(buffer, size, message.c_str());
 }
 
-bool owner_thread(const lattice_wayland_display *display) {
+bool owner_thread(const plainroot_wayland_display *display) {
   return display != nullptr &&
          display->owner_thread == std::this_thread::get_id();
 }
 
-lattice_wayland_event_v1 make_event(uint32_t type, uint64_t window_id,
+plainroot_wayland_event_v1 make_event(uint32_t type, uint64_t window_id,
                                     uint64_t output_id) noexcept {
-  lattice_wayland_event_v1 event{};
+  plainroot_wayland_event_v1 event{};
   event.struct_size = sizeof(event);
   event.type = type;
   event.window_id = window_id;
@@ -32,8 +32,8 @@ lattice_wayland_event_v1 make_event(uint32_t type, uint64_t window_id,
   return event;
 }
 
-void enqueue(lattice_wayland_display *display,
-             const lattice_wayland_event_v1 &event) noexcept {
+void enqueue(plainroot_wayland_display *display,
+             const plainroot_wayland_event_v1 &event) noexcept {
   if (display == nullptr) return;
   try {
     display->events.push_back(event);
@@ -42,19 +42,19 @@ void enqueue(lattice_wayland_display *display,
   }
 }
 
-}  // namespace lattice::wayland::internal
+}  // namespace plainroot::wayland::internal
 
 extern "C" {
 
-uint32_t lattice_wayland_abi_version(void) {
-  return LATTICE_WAYLAND_ABI_VERSION;
+uint32_t plainroot_wayland_abi_version(void) {
+  return PLAINROOT_WAYLAND_ABI_VERSION;
 }
 
-int lattice_wayland_display_next_event(lattice_wayland_display *display,
-                                       lattice_wayland_event_v1 *event) {
+int plainroot_wayland_display_next_event(plainroot_wayland_display *display,
+                                       plainroot_wayland_event_v1 *event) {
   if (display == nullptr || event == nullptr ||
-      event->struct_size < sizeof(lattice_wayland_event_v1) ||
-      !lattice::wayland::internal::owner_thread(display))
+      event->struct_size < sizeof(plainroot_wayland_event_v1) ||
+      !plainroot::wayland::internal::owner_thread(display))
     return 0;
   if (display->events.empty()) return 0;
   *event = display->events.front();
@@ -62,20 +62,20 @@ int lattice_wayland_display_next_event(lattice_wayland_display *display,
   return 1;
 }
 
-size_t lattice_wayland_display_output_count(
-    const lattice_wayland_display *display) {
+size_t plainroot_wayland_display_output_count(
+    const plainroot_wayland_display *display) {
   if (display == nullptr ||
-      !lattice::wayland::internal::owner_thread(display))
+      !plainroot::wayland::internal::owner_thread(display))
     return 0;
   return display->outputs.size();
 }
 
-int lattice_wayland_display_get_output(
-    const lattice_wayland_display *display, size_t index,
-    lattice_wayland_output_v1 *output) {
+int plainroot_wayland_display_get_output(
+    const plainroot_wayland_display *display, size_t index,
+    plainroot_wayland_output_v1 *output) {
   if (display == nullptr || output == nullptr ||
-      output->struct_size < sizeof(lattice_wayland_output_v1) ||
-      !lattice::wayland::internal::owner_thread(display) ||
+      output->struct_size < sizeof(plainroot_wayland_output_v1) ||
+      !plainroot::wayland::internal::owner_thread(display) ||
       index >= display->outputs.size())
     return 0;
   auto it = display->outputs.begin();

@@ -1,17 +1,17 @@
 #include "internal.hpp"
 
-namespace lattice::wayland::internal {
+namespace plainroot::wayland::internal {
 namespace {
 
-void enqueue_focus(lattice_wayland_display *display,
-                   lattice_wayland_window *window, uint32_t type) {
+void enqueue_focus(plainroot_wayland_display *display,
+                   plainroot_wayland_window *window, uint32_t type) {
   if (window == nullptr) return;
   enqueue(display, make_event(type, window->id));
 }
 
 }  // namespace
 
-void update_seat(lattice_wayland_display *display, uint32_t capabilities) {
+void update_seat(plainroot_wayland_display *display, uint32_t capabilities) {
   if (display == nullptr || display->seat == nullptr) return;
   if ((capabilities & WL_SEAT_CAPABILITY_KEYBOARD) != 0 &&
       display->keyboard == nullptr) {
@@ -27,7 +27,7 @@ void update_seat(lattice_wayland_display *display, uint32_t capabilities) {
     if (display->keyboard_window != nullptr) {
       display->keyboard_window->keyboard_focused = false;
       enqueue_focus(display, display->keyboard_window,
-                    LATTICE_WAYLAND_EVENT_KEYBOARD_FOCUS_OUT);
+                    PLAINROOT_WAYLAND_EVENT_KEYBOARD_FOCUS_OUT);
       display->keyboard_window = nullptr;
     }
     wl_keyboard_destroy(display->keyboard);
@@ -52,7 +52,7 @@ void update_seat(lattice_wayland_display *display, uint32_t capabilities) {
     if (display->pointer_window != nullptr) {
       display->pointer_window->pointer_entered = false;
       enqueue_focus(display, display->pointer_window,
-                    LATTICE_WAYLAND_EVENT_POINTER_LEAVE);
+                    PLAINROOT_WAYLAND_EVENT_POINTER_LEAVE);
       display->pointer_window = nullptr;
     }
     wl_pointer_destroy(display->pointer);
@@ -61,9 +61,9 @@ void update_seat(lattice_wayland_display *display, uint32_t capabilities) {
 }
 
 void seat_capabilities(void *data, wl_seat *, uint32_t capabilities) {
-  update_seat(static_cast<lattice_wayland_display *>(data), capabilities);
+  update_seat(static_cast<plainroot_wayland_display *>(data), capabilities);
 }
 
 void seat_name(void *, wl_seat *, const char *) {}
 
-}  // namespace lattice::wayland::internal
+}  // namespace plainroot::wayland::internal

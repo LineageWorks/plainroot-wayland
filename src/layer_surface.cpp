@@ -7,7 +7,7 @@
 #include <iterator>
 #include <memory>
 
-namespace lattice::wayland::internal {
+namespace plainroot::wayland::internal {
 
 const zwlr_layer_surface_v1_listener &layer_surface_protocol_listener() {
   static const zwlr_layer_surface_v1_listener listener = {
@@ -20,7 +20,7 @@ const zwlr_layer_surface_v1_listener &layer_surface_protocol_listener() {
 void layer_surface_configure(void *data, zwlr_layer_surface_v1 *surface,
                              uint32_t serial, uint32_t width,
                              uint32_t height) {
-  auto *window = static_cast<lattice_wayland_window *>(data);
+  auto *window = static_cast<plainroot_wayland_window *>(data);
   if (window == nullptr) return;
   zwlr_layer_surface_v1_ack_configure(surface, serial);
   const uint32_t next_width = width > 0 ? width : window->width;
@@ -31,7 +31,7 @@ void layer_surface_configure(void *data, zwlr_layer_surface_v1 *surface,
   window->width = next_width;
   window->height = next_height;
   window->configured = true;
-  auto event = make_event(LATTICE_WAYLAND_EVENT_WINDOW_CONFIGURED, window->id);
+  auto event = make_event(PLAINROOT_WAYLAND_EVENT_WINDOW_CONFIGURED, window->id);
   event.width = static_cast<int32_t>(window->width);
   event.height = static_cast<int32_t>(window->height);
   event.scale = window->scale;
@@ -39,23 +39,23 @@ void layer_surface_configure(void *data, zwlr_layer_surface_v1 *surface,
 }
 
 void layer_surface_closed(void *data, zwlr_layer_surface_v1 *) {
-  auto *window = static_cast<lattice_wayland_window *>(data);
+  auto *window = static_cast<plainroot_wayland_window *>(data);
   if (window == nullptr || window->close_requested) return;
   window->close_requested = true;
   enqueue(window->display,
-          make_event(LATTICE_WAYLAND_EVENT_WINDOW_CLOSE_REQUESTED, window->id));
+          make_event(PLAINROOT_WAYLAND_EVENT_WINDOW_CLOSE_REQUESTED, window->id));
 }
 
-} // namespace lattice::wayland::internal
+} // namespace plainroot::wayland::internal
 
-extern "C" int lattice_wayland_layer_surface_create_v1(
-    lattice_wayland_display *display,
-    const lattice_wayland_layer_surface_options_v1 *options,
-    lattice_wayland_window **result, char *error_buffer,
+extern "C" int plainroot_wayland_layer_surface_create_v1(
+    plainroot_wayland_display *display,
+    const plainroot_wayland_layer_surface_options_v1 *options,
+    plainroot_wayland_window **result, char *error_buffer,
     size_t error_buffer_size) {
-  using namespace lattice::wayland::internal;
+  using namespace plainroot::wayland::internal;
   constexpr auto minimum_options_size =
-      offsetof(lattice_wayland_layer_surface_options_v1, margins);
+      offsetof(plainroot_wayland_layer_surface_options_v1, margins);
   const bool has_margin =
       options != nullptr &&
       options->struct_size >=
@@ -70,30 +70,30 @@ extern "C" int lattice_wayland_layer_surface_create_v1(
     return 0;
   }
   constexpr uint32_t valid_anchors =
-      LATTICE_WAYLAND_LAYER_ANCHOR_TOP |
-      LATTICE_WAYLAND_LAYER_ANCHOR_BOTTOM |
-      LATTICE_WAYLAND_LAYER_ANCHOR_LEFT |
-      LATTICE_WAYLAND_LAYER_ANCHOR_RIGHT;
-  if (options->layer > LATTICE_WAYLAND_LAYER_OVERLAY ||
+      PLAINROOT_WAYLAND_LAYER_ANCHOR_TOP |
+      PLAINROOT_WAYLAND_LAYER_ANCHOR_BOTTOM |
+      PLAINROOT_WAYLAND_LAYER_ANCHOR_LEFT |
+      PLAINROOT_WAYLAND_LAYER_ANCHOR_RIGHT;
+  if (options->layer > PLAINROOT_WAYLAND_LAYER_OVERLAY ||
       (options->anchors & ~valid_anchors) != 0 ||
       options->exclusive_zone < -1 ||
       (has_margin &&
        std::any_of(std::begin(options->margins), std::end(options->margins),
                    [](int32_t margin) { return margin < 0; })) ||
       options->keyboard_interactivity >
-          LATTICE_WAYLAND_LAYER_KEYBOARD_ON_DEMAND ||
+          PLAINROOT_WAYLAND_LAYER_KEYBOARD_ON_DEMAND ||
       options->width > static_cast<uint32_t>(INT_MAX) ||
       options->height > static_cast<uint32_t>(INT_MAX) ||
       (options->width == 0 &&
-       (options->anchors & (LATTICE_WAYLAND_LAYER_ANCHOR_LEFT |
-                            LATTICE_WAYLAND_LAYER_ANCHOR_RIGHT)) !=
-           (LATTICE_WAYLAND_LAYER_ANCHOR_LEFT |
-            LATTICE_WAYLAND_LAYER_ANCHOR_RIGHT)) ||
+       (options->anchors & (PLAINROOT_WAYLAND_LAYER_ANCHOR_LEFT |
+                            PLAINROOT_WAYLAND_LAYER_ANCHOR_RIGHT)) !=
+           (PLAINROOT_WAYLAND_LAYER_ANCHOR_LEFT |
+            PLAINROOT_WAYLAND_LAYER_ANCHOR_RIGHT)) ||
       (options->height == 0 &&
-       (options->anchors & (LATTICE_WAYLAND_LAYER_ANCHOR_TOP |
-                            LATTICE_WAYLAND_LAYER_ANCHOR_BOTTOM)) !=
-           (LATTICE_WAYLAND_LAYER_ANCHOR_TOP |
-            LATTICE_WAYLAND_LAYER_ANCHOR_BOTTOM)) ||
+       (options->anchors & (PLAINROOT_WAYLAND_LAYER_ANCHOR_TOP |
+                            PLAINROOT_WAYLAND_LAYER_ANCHOR_BOTTOM)) !=
+           (PLAINROOT_WAYLAND_LAYER_ANCHOR_TOP |
+            PLAINROOT_WAYLAND_LAYER_ANCHOR_BOTTOM)) ||
       (options->namespace_name != nullptr &&
        std::strlen(options->namespace_name) > 255)) {
     set_error(error_buffer, error_buffer_size,
@@ -101,7 +101,7 @@ extern "C" int lattice_wayland_layer_surface_create_v1(
     return 0;
   }
   if (options->keyboard_interactivity ==
-          LATTICE_WAYLAND_LAYER_KEYBOARD_ON_DEMAND &&
+          PLAINROOT_WAYLAND_LAYER_KEYBOARD_ON_DEMAND &&
       display->layer_shell_version < 4) {
     set_error(error_buffer, error_buffer_size,
               "the compositor's layer-shell version lacks on-demand keyboard focus");
@@ -119,9 +119,9 @@ extern "C" int lattice_wayland_layer_surface_create_v1(
     output = found->second->object;
   }
 
-  std::unique_ptr<lattice_wayland_window> window;
+  std::unique_ptr<plainroot_wayland_window> window;
   try {
-    window = std::make_unique<lattice_wayland_window>();
+    window = std::make_unique<plainroot_wayland_window>();
     window->display = display;
     window->id = display->next_window_id++;
     if (options->width != 0) window->width = options->width;
@@ -139,7 +139,7 @@ extern "C" int lattice_wayland_layer_surface_create_v1(
     window->layer_surface = zwlr_layer_shell_v1_get_layer_surface(
         display->layer_shell, window->surface, output,
         static_cast<uint32_t>(options->layer),
-        options->namespace_name == nullptr ? "lattice-panel"
+        options->namespace_name == nullptr ? "plainroot-panel"
                                            : options->namespace_name);
     if (window->layer_surface == nullptr ||
         zwlr_layer_surface_v1_add_listener(

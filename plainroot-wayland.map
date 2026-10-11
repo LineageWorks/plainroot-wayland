@@ -1,0 +1,6 @@
+PLAINROOT_WAYLAND_0.1 {
+  global:
+    plainroot_wayland_*;
+  local:
+    *;
+};

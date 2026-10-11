@@ -5,10 +5,10 @@
 #include <poll.h>
 #include <string>
 
-namespace lattice::wayland::internal {
+namespace plainroot::wayland::internal {
 namespace {
 
-void destroy_display(lattice_wayland_display *display) noexcept {
+void destroy_display(plainroot_wayland_display *display) noexcept {
   if (display == nullptr) return;
   for (auto &[id, window] : display->windows)
     destroy_window(window.get());
@@ -41,7 +41,7 @@ void destroy_display(lattice_wayland_display *display) noexcept {
     wl_display_disconnect(display->connection);
 }
 
-bool dispatch_pending(lattice_wayland_display *display, char *error_buffer,
+bool dispatch_pending(plainroot_wayland_display *display, char *error_buffer,
                       size_t error_buffer_size) {
   if (wl_display_dispatch_pending(display->connection) < 0) {
     set_error(error_buffer, error_buffer_size,
@@ -58,25 +58,25 @@ bool dispatch_pending(lattice_wayland_display *display, char *error_buffer,
 }
 
 }  // namespace
-}  // namespace lattice::wayland::internal
+}  // namespace plainroot::wayland::internal
 
 extern "C" {
 
-int lattice_wayland_display_create(
-    const lattice_wayland_display_options_v1 *options,
-    lattice_wayland_display **result, char *error_buffer,
+int plainroot_wayland_display_create(
+    const plainroot_wayland_display_options_v1 *options,
+    plainroot_wayland_display **result, char *error_buffer,
     size_t error_buffer_size) {
-  using namespace lattice::wayland::internal;
+  using namespace plainroot::wayland::internal;
   if (result != nullptr) *result = nullptr;
   if (result == nullptr ||
       (options != nullptr &&
-       options->struct_size < sizeof(lattice_wayland_display_options_v1))) {
+       options->struct_size < sizeof(plainroot_wayland_display_options_v1))) {
     set_error(error_buffer, error_buffer_size,
               "invalid Wayland display options");
     return 0;
   }
   try {
-    auto display = std::make_unique<lattice_wayland_display>();
+    auto display = std::make_unique<plainroot_wayland_display>();
     display->owner_thread = std::this_thread::get_id();
     display->connection =
         wl_display_connect(options == nullptr ? nullptr : options->display_name);
@@ -129,25 +129,25 @@ int lattice_wayland_display_create(
   }
 }
 
-void lattice_wayland_display_destroy(lattice_wayland_display *display) {
+void plainroot_wayland_display_destroy(plainroot_wayland_display *display) {
   if (display == nullptr ||
-      !lattice::wayland::internal::owner_thread(display))
+      !plainroot::wayland::internal::owner_thread(display))
     return;
-  lattice::wayland::internal::destroy_display(display);
+  plainroot::wayland::internal::destroy_display(display);
   delete display;
 }
 
-int lattice_wayland_display_file_descriptor(
-    lattice_wayland_display *display) {
-  if (!lattice::wayland::internal::owner_thread(display)) return -1;
+int plainroot_wayland_display_file_descriptor(
+    plainroot_wayland_display *display) {
+  if (!plainroot::wayland::internal::owner_thread(display)) return -1;
   return wl_display_get_fd(display->connection);
 }
 
-int lattice_wayland_display_dispatch(lattice_wayland_display *display,
+int plainroot_wayland_display_dispatch(plainroot_wayland_display *display,
                                      int timeout_milliseconds,
                                      char *error_buffer,
                                      size_t error_buffer_size) {
-  using namespace lattice::wayland::internal;
+  using namespace plainroot::wayland::internal;
   if (!owner_thread(display) || timeout_milliseconds < -1) {
     set_error(error_buffer, error_buffer_size,
               "invalid display or dispatch timeout");
@@ -232,8 +232,8 @@ int lattice_wayland_display_dispatch(lattice_wayland_display *display,
   return dispatch_pending(display, error_buffer, error_buffer_size) ? 1 : 0;
 }
 
-void *lattice_wayland_display_native_handle(lattice_wayland_display *display) {
-  if (!lattice::wayland::internal::owner_thread(display)) return nullptr;
+void *plainroot_wayland_display_native_handle(plainroot_wayland_display *display) {
+  if (!plainroot::wayland::internal::owner_thread(display)) return nullptr;
   return display->connection;
 }
 

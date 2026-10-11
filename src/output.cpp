@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstring>
 
-namespace lattice::wayland::internal {
+namespace plainroot::wayland::internal {
 namespace {
 
 const wl_registry_listener registry_listener = {
@@ -26,9 +26,9 @@ const wl_seat_listener seat_listener = {
     seat_name,
 };
 
-void output_changed(lattice_wayland_output_state *output) {
+void output_changed(plainroot_wayland_output_state *output) {
   if (output == nullptr) return;
-  auto event = make_event(LATTICE_WAYLAND_EVENT_OUTPUT_CHANGED, 0, output->id);
+  auto event = make_event(PLAINROOT_WAYLAND_EVENT_OUTPUT_CHANGED, 0, output->id);
   enqueue(output->display, event);
 }
 
@@ -36,7 +36,7 @@ void output_changed(lattice_wayland_output_state *output) {
 
 void registry_global(void *data, wl_registry *registry, uint32_t name,
                      const char *interface, uint32_t version) {
-  auto *display = static_cast<lattice_wayland_display *>(data);
+  auto *display = static_cast<plainroot_wayland_display *>(data);
   if (display == nullptr || interface == nullptr) return;
 
   if (std::strcmp(interface, wl_compositor_interface.name) == 0 &&
@@ -80,7 +80,7 @@ void registry_global(void *data, wl_registry *registry, uint32_t name,
   if (std::strcmp(interface, wl_output_interface.name) != 0) return;
 
   try {
-    auto output = std::make_unique<lattice_wayland_output_state>();
+    auto output = std::make_unique<plainroot_wayland_output_state>();
     output->display = display;
     output->global_name = name;
     output->id = display->next_output_id++;
@@ -113,14 +113,14 @@ void registry_global(void *data, wl_registry *registry, uint32_t name,
       display->event_allocation_failed = true;
       return;
     }
-    enqueue(display, make_event(LATTICE_WAYLAND_EVENT_OUTPUT_ADDED, 0, id));
+    enqueue(display, make_event(PLAINROOT_WAYLAND_EVENT_OUTPUT_ADDED, 0, id));
   } catch (...) {
     display->event_allocation_failed = true;
   }
 }
 
 void registry_global_remove(void *data, wl_registry *, uint32_t name) {
-  auto *display = static_cast<lattice_wayland_display *>(data);
+  auto *display = static_cast<plainroot_wayland_display *>(data);
   if (display == nullptr) return;
   remove_output(display, name);
   if (display->seat != nullptr && display->seat_global_name == name) {
@@ -131,7 +131,7 @@ void registry_global_remove(void *data, wl_registry *, uint32_t name) {
   }
 }
 
-void remove_output(lattice_wayland_display *display, uint32_t global_name) {
+void remove_output(plainroot_wayland_display *display, uint32_t global_name) {
   if (display == nullptr) return;
   const auto global = display->output_globals.find(global_name);
   if (global == display->output_globals.end()) return;
@@ -149,18 +149,18 @@ void remove_output(lattice_wayland_display *display, uint32_t global_name) {
 
   for (auto &[window_id, window] : display->windows) {
     if (window->entered_outputs.erase(id) != 0) {
-      enqueue(display, make_event(LATTICE_WAYLAND_EVENT_WINDOW_OUTPUT_LEAVE,
+      enqueue(display, make_event(PLAINROOT_WAYLAND_EVENT_WINDOW_OUTPUT_LEAVE,
                                   window_id, id));
       update_window_scale(window.get());
     }
   }
-  enqueue(display, make_event(LATTICE_WAYLAND_EVENT_OUTPUT_REMOVED, 0, id));
+  enqueue(display, make_event(PLAINROOT_WAYLAND_EVENT_OUTPUT_REMOVED, 0, id));
 }
 
 void output_geometry(void *data, wl_output *, int32_t x, int32_t y,
                      int32_t, int32_t, int32_t, const char *make,
                      const char *model, int32_t transform) {
-  auto *output = static_cast<lattice_wayland_output_state *>(data);
+  auto *output = static_cast<plainroot_wayland_output_state *>(data);
   if (output == nullptr) return;
   output->x = x;
   output->y = y;
@@ -177,7 +177,7 @@ void output_geometry(void *data, wl_output *, int32_t x, int32_t y,
 
 void output_mode(void *data, wl_output *, uint32_t flags, int32_t width,
                  int32_t height, int32_t refresh) {
-  auto *output = static_cast<lattice_wayland_output_state *>(data);
+  auto *output = static_cast<plainroot_wayland_output_state *>(data);
   if (output == nullptr || (flags & WL_OUTPUT_MODE_CURRENT) == 0) return;
   output->width = width;
   output->height = height;
@@ -186,14 +186,14 @@ void output_mode(void *data, wl_output *, uint32_t flags, int32_t width,
 }
 
 void output_done(void *data, wl_output *) {
-  auto *output = static_cast<lattice_wayland_output_state *>(data);
+  auto *output = static_cast<plainroot_wayland_output_state *>(data);
   if (output == nullptr) return;
   output->ready = true;
   output_changed(output);
 }
 
 void output_scale(void *data, wl_output *, int32_t factor) {
-  auto *output = static_cast<lattice_wayland_output_state *>(data);
+  auto *output = static_cast<plainroot_wayland_output_state *>(data);
   if (output == nullptr) return;
   output->scale = factor > 0 ? static_cast<uint32_t>(factor) : 1;
   if (output->version < 2) output_changed(output);
@@ -204,7 +204,7 @@ void output_scale(void *data, wl_output *, int32_t factor) {
 }
 
 void output_name(void *data, wl_output *, const char *name) {
-  auto *output = static_cast<lattice_wayland_output_state *>(data);
+  auto *output = static_cast<plainroot_wayland_output_state *>(data);
   if (output == nullptr) return;
   try {
     output->name = name == nullptr ? "" : name;
@@ -214,7 +214,7 @@ void output_name(void *data, wl_output *, const char *name) {
 }
 
 void output_description(void *data, wl_output *, const char *description) {
-  auto *output = static_cast<lattice_wayland_output_state *>(data);
+  auto *output = static_cast<plainroot_wayland_output_state *>(data);
   if (output == nullptr) return;
   try {
     output->description = description == nullptr ? "" : description;
@@ -227,4 +227,4 @@ void wm_ping(void *, xdg_wm_base *wm_base, uint32_t serial) {
   xdg_wm_base_pong(wm_base, serial);
 }
 
-}  // namespace lattice::wayland::internal
+}  // namespace plainroot::wayland::internal

@@ -1,7 +1,7 @@
-#ifndef LATTICE_WAYLAND_INTERNAL_HPP
-#define LATTICE_WAYLAND_INTERNAL_HPP
+#ifndef PLAINROOT_WAYLAND_INTERNAL_HPP
+#define PLAINROOT_WAYLAND_INTERNAL_HPP
 
-#include <lattice/wayland/wayland.h>
+#include <plainroot/wayland/wayland.h>
 
 #include "xdg-shell-client-protocol.h"
 #include "wlr-layer-shell-client-protocol.h"
@@ -18,8 +18,8 @@
 #include <thread>
 #include <unordered_map>
 
-struct lattice_wayland_output_state {
-  lattice_wayland_display *display = nullptr;
+struct plainroot_wayland_output_state {
+  plainroot_wayland_display *display = nullptr;
   uint32_t global_name = 0;
   uint32_t version = 1;
   uint64_t id = 0;
@@ -38,8 +38,8 @@ struct lattice_wayland_output_state {
   std::string model;
 };
 
-struct lattice_wayland_window {
-  lattice_wayland_display *display = nullptr;
+struct plainroot_wayland_window {
+  plainroot_wayland_display *display = nullptr;
   uint64_t id = 0;
   wl_surface *surface = nullptr;
   wl_callback *frame_callback = nullptr;
@@ -64,7 +64,7 @@ struct lattice_wayland_window {
   std::string app_id;
 };
 
-struct lattice_wayland_display {
+struct plainroot_wayland_display {
   wl_display *connection = nullptr;
   wl_registry *registry = nullptr;
   wl_compositor *compositor = nullptr;
@@ -81,36 +81,36 @@ struct lattice_wayland_display {
   uint64_t next_window_id = 1;
   uint64_t next_output_id = 1;
   std::thread::id owner_thread;
-  std::map<uint64_t, std::unique_ptr<lattice_wayland_output_state>> outputs;
+  std::map<uint64_t, std::unique_ptr<plainroot_wayland_output_state>> outputs;
   std::unordered_map<uint32_t, uint64_t> output_globals;
   std::unordered_map<wl_output *, uint64_t> output_objects;
-  std::map<uint64_t, std::unique_ptr<lattice_wayland_window>> windows;
-  std::unordered_map<wl_surface *, lattice_wayland_window *> surfaces;
-  std::deque<lattice_wayland_event_v1> events;
-  lattice_wayland_window *keyboard_window = nullptr;
-  lattice_wayland_window *pointer_window = nullptr;
+  std::map<uint64_t, std::unique_ptr<plainroot_wayland_window>> windows;
+  std::unordered_map<wl_surface *, plainroot_wayland_window *> surfaces;
+  std::deque<plainroot_wayland_event_v1> events;
+  plainroot_wayland_window *keyboard_window = nullptr;
+  plainroot_wayland_window *pointer_window = nullptr;
   double pointer_x = 0.0;
   double pointer_y = 0.0;
   bool event_allocation_failed = false;
 };
 
-namespace lattice::wayland::internal {
+namespace plainroot::wayland::internal {
 
 void set_error(char *buffer, size_t size, const char *message);
 void set_error(char *buffer, size_t size, const std::string &message);
-bool owner_thread(const lattice_wayland_display *display);
-void enqueue(lattice_wayland_display *display,
-             const lattice_wayland_event_v1 &event) noexcept;
-lattice_wayland_event_v1 make_event(uint32_t type,
+bool owner_thread(const plainroot_wayland_display *display);
+void enqueue(plainroot_wayland_display *display,
+             const plainroot_wayland_event_v1 &event) noexcept;
+plainroot_wayland_event_v1 make_event(uint32_t type,
                                     uint64_t window_id = 0,
                                     uint64_t output_id = 0) noexcept;
-void update_window_scale(lattice_wayland_window *window);
-void destroy_window(lattice_wayland_window *window) noexcept;
+void update_window_scale(plainroot_wayland_window *window);
+void destroy_window(plainroot_wayland_window *window) noexcept;
 const xdg_surface_listener &xdg_surface_protocol_listener();
 const xdg_toplevel_listener &toplevel_protocol_listener();
 const wl_surface_listener &surface_protocol_listener();
-void remove_output(lattice_wayland_display *display, uint32_t global_name);
-void update_seat(lattice_wayland_display *display, uint32_t capabilities);
+void remove_output(plainroot_wayland_display *display, uint32_t global_name);
+void update_seat(plainroot_wayland_display *display, uint32_t capabilities);
 
 void registry_global(void *data, wl_registry *registry, uint32_t name,
                      const char *interface, uint32_t version);
@@ -188,6 +188,6 @@ void pointer_axis_value120(void *data, wl_pointer *pointer, uint32_t axis,
 void pointer_axis_relative_direction(void *data, wl_pointer *pointer,
                                      uint32_t axis, uint32_t direction);
 
-}  // namespace lattice::wayland::internal
+}  // namespace plainroot::wayland::internal
 
 #endif

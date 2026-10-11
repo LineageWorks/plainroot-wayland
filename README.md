@@ -1,7 +1,7 @@
-# lattice-wayland
+# plainroot-wayland
 
-`lattice-wayland` is the compositor-neutral Wayland client layer for
-LatticeDesktop. It provides an initial versioned C API for display lifecycle,
+`plainroot-wayland` is the compositor-neutral Wayland client layer for
+PlainrootDE. It provides an initial versioned C API for display lifecycle,
 output snapshots, ordinary `xdg-shell` toplevels, optional `wlr-layer-shell`
 surfaces, configure/close events, and keyboard and pointer input. Output
 snapshots include compositor coordinates,
@@ -17,7 +17,7 @@ continue to work when it is unavailable. Fractional scaling, text-input
 methods, and touchpad-specific gestures remain future optional capabilities.
 
 Applications dispatch protocol events into a library-owned queue, then read
-them with `lattice_wayland_display_next_event()`. Application work therefore
+them with `plainroot_wayland_display_next_event()`. Application work therefore
 runs outside protocol callbacks. One thread owns a display and all windows
 created from it. Native display/surface pointers are available as borrowed
 `void *` integration handles for graphics backends; callers must not destroy
@@ -25,14 +25,14 @@ them or use them from another thread.
 
 Window state and configure events report logical surface dimensions. The
 window scale reports the integer buffer scale selected from the surface's
-preferred scale or entered outputs. `lattice_wayland_window_request_frame()`
+preferred scale or entered outputs. `plainroot_wayland_window_request_frame()`
 requests one compositor paced frame; dispatch queues a
-`LATTICE_WAYLAND_EVENT_WINDOW_FRAME_READY` event, leaving the application to
+`PLAINROOT_WAYLAND_EVENT_WINDOW_FRAME_READY` event, leaving the application to
 render after it drains the event queue. At scales above one, the library sets
 the Wayland surface buffer scale before the next committed buffer.
 
 Layer surfaces use the same opaque lifecycle handle and frame events as
-toplevels. `lattice_wayland_layer_surface_create_v1()` accepts an output ID,
+toplevels. `plainroot_wayland_layer_surface_create_v1()` accepts an output ID,
 layer, anchors, logical size, exclusive zone, keyboard-interactivity mode, and
 optional margins in top/right/bottom/left order. Callers using the original
 v1 options size receive zero margins.
@@ -56,8 +56,8 @@ meson setup build-probe --prefix=/usr/local -Dbuild_probe=true
 meson compile -C build-probe
 ```
 
-The public header is `<lattice/wayland/wayland.h>`. Meson/pkg-config consumers
-depend on `lattice-wayland >= 0.3.0`.
+The public header is `<plainroot/wayland/wayland.h>`. Meson/pkg-config consumers
+depend on `plainroot-wayland >= 0.3.0`.
 
 ## License
 

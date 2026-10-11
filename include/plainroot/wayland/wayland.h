@@ -1,0 +1,266 @@
+#ifndef PLAINROOT_WAYLAND_WAYLAND_H
+#define PLAINROOT_WAYLAND_WAYLAND_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#if defined _WIN32 || defined __CYGWIN__
+#  ifdef PLAINROOT_WAYLAND_BUILD
+#    define PLAINROOT_WAYLAND_API __declspec(dllexport)
+#  else
+#    define PLAINROOT_WAYLAND_API __declspec(dllimport)
+#  endif
+#elif defined __GNUC__
+#  define PLAINROOT_WAYLAND_API __attribute__((visibility("default")))
+#else
+#  define PLAINROOT_WAYLAND_API
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define PLAINROOT_WAYLAND_ABI_VERSION 1u
+
+typedef struct plainroot_wayland_display plainroot_wayland_display;
+typedef struct plainroot_wayland_window plainroot_wayland_window;
+
+enum plainroot_wayland_layer_v1 {
+  PLAINROOT_WAYLAND_LAYER_BACKGROUND = 0,
+  PLAINROOT_WAYLAND_LAYER_BOTTOM = 1,
+  PLAINROOT_WAYLAND_LAYER_TOP = 2,
+  PLAINROOT_WAYLAND_LAYER_OVERLAY = 3,
+};
+
+enum plainroot_wayland_layer_anchor_v1 {
+  PLAINROOT_WAYLAND_LAYER_ANCHOR_TOP = 1u << 0,
+  PLAINROOT_WAYLAND_LAYER_ANCHOR_BOTTOM = 1u << 1,
+  PLAINROOT_WAYLAND_LAYER_ANCHOR_LEFT = 1u << 2,
+  PLAINROOT_WAYLAND_LAYER_ANCHOR_RIGHT = 1u << 3,
+};
+
+enum plainroot_wayland_layer_keyboard_interactivity_v1 {
+  PLAINROOT_WAYLAND_LAYER_KEYBOARD_NONE = 0,
+  PLAINROOT_WAYLAND_LAYER_KEYBOARD_EXCLUSIVE = 1,
+  PLAINROOT_WAYLAND_LAYER_KEYBOARD_ON_DEMAND = 2,
+};
+
+typedef struct plainroot_wayland_display_options_v1 {
+  uint32_t struct_size;
+  /* Null uses the display selected by WAYLAND_DISPLAY and XDG_RUNTIME_DIR. */
+  const char *display_name;
+} plainroot_wayland_display_options_v1;
+
+typedef struct plainroot_wayland_window_options_v1 {
+  uint32_t struct_size;
+  const char *title;
+  const char *app_id;
+  uint32_t initial_width;
+  uint32_t initial_height;
+  uint32_t minimum_width;
+  uint32_t minimum_height;
+} plainroot_wayland_window_options_v1;
+
+/* Layer surfaces are optional compositor capabilities. A zero width or
+ * height asks the compositor to size that dimension from opposing anchors.
+ * output_id zero lets the compositor choose an output. */
+typedef struct plainroot_wayland_layer_surface_options_v1 {
+  uint32_t struct_size;
+  uint64_t output_id;
+  const char *namespace_name;
+  uint32_t layer;
+  uint32_t anchors;
+  uint32_t width;
+  uint32_t height;
+  int32_t exclusive_zone;
+  uint32_t keyboard_interactivity;
+  /* Optional logical-unit margins ordered top, right, bottom, left. Older
+   * v1 callers may omit this appended field. */
+  int32_t margins[4];
+} plainroot_wayland_layer_surface_options_v1;
+
+typedef struct plainroot_wayland_output_v1 {
+  uint32_t struct_size;
+  uint64_t output_id;
+  /* Position is in compositor surface coordinates; modes are physical px. */
+  int32_t x;
+  int32_t y;
+  uint32_t width_pixels;
+  uint32_t height_pixels;
+  uint32_t width_logical;
+  uint32_t height_logical;
+  /* wl_output integer scale and transform values. */
+  uint32_t scale;
+  int32_t refresh_millihertz;
+  int32_t transform;
+  char name[128];
+  char description[256];
+  char make[128];
+  char model[128];
+} plainroot_wayland_output_v1;
+
+enum plainroot_wayland_output_transform_v1 {
+  PLAINROOT_WAYLAND_OUTPUT_TRANSFORM_NORMAL = 0,
+  PLAINROOT_WAYLAND_OUTPUT_TRANSFORM_90 = 1,
+  PLAINROOT_WAYLAND_OUTPUT_TRANSFORM_180 = 2,
+  PLAINROOT_WAYLAND_OUTPUT_TRANSFORM_270 = 3,
+  PLAINROOT_WAYLAND_OUTPUT_TRANSFORM_FLIPPED = 4,
+  PLAINROOT_WAYLAND_OUTPUT_TRANSFORM_FLIPPED_90 = 5,
+  PLAINROOT_WAYLAND_OUTPUT_TRANSFORM_FLIPPED_180 = 6,
+  PLAINROOT_WAYLAND_OUTPUT_TRANSFORM_FLIPPED_270 = 7,
+};
+
+enum plainroot_wayland_event_type_v1 {
+  PLAINROOT_WAYLAND_EVENT_OUTPUT_ADDED = 1,
+  PLAINROOT_WAYLAND_EVENT_OUTPUT_CHANGED = 2,
+  PLAINROOT_WAYLAND_EVENT_OUTPUT_REMOVED = 3,
+  PLAINROOT_WAYLAND_EVENT_WINDOW_CONFIGURED = 4,
+  PLAINROOT_WAYLAND_EVENT_WINDOW_CLOSE_REQUESTED = 5,
+  PLAINROOT_WAYLAND_EVENT_WINDOW_OUTPUT_ENTER = 6,
+  PLAINROOT_WAYLAND_EVENT_WINDOW_OUTPUT_LEAVE = 7,
+  PLAINROOT_WAYLAND_EVENT_WINDOW_SCALE_CHANGED = 8,
+  PLAINROOT_WAYLAND_EVENT_KEYBOARD_FOCUS_IN = 9,
+  PLAINROOT_WAYLAND_EVENT_KEYBOARD_FOCUS_OUT = 10,
+  PLAINROOT_WAYLAND_EVENT_KEY = 11,
+  PLAINROOT_WAYLAND_EVENT_POINTER_ENTER = 12,
+  PLAINROOT_WAYLAND_EVENT_POINTER_LEAVE = 13,
+  PLAINROOT_WAYLAND_EVENT_POINTER_MOTION = 14,
+  PLAINROOT_WAYLAND_EVENT_POINTER_BUTTON = 15,
+  PLAINROOT_WAYLAND_EVENT_POINTER_AXIS = 16,
+  PLAINROOT_WAYLAND_EVENT_KEYBOARD_REPEAT_INFO = 17,
+  PLAINROOT_WAYLAND_EVENT_WINDOW_FRAME_READY = 18,
+};
+
+enum plainroot_wayland_event_flags_v1 {
+  PLAINROOT_WAYLAND_EVENT_FLAG_PRESSED = 1u << 0,
+  PLAINROOT_WAYLAND_EVENT_FLAG_RELEASED = 1u << 1,
+  PLAINROOT_WAYLAND_EVENT_FLAG_HORIZONTAL = 1u << 2,
+  PLAINROOT_WAYLAND_EVENT_FLAG_VERTICAL = 1u << 3,
+};
+
+enum plainroot_wayland_modifier_v1 {
+  PLAINROOT_WAYLAND_MODIFIER_SHIFT = 1u << 0,
+  PLAINROOT_WAYLAND_MODIFIER_CONTROL = 1u << 1,
+  PLAINROOT_WAYLAND_MODIFIER_ALT = 1u << 2,
+  PLAINROOT_WAYLAND_MODIFIER_SUPER = 1u << 3,
+  PLAINROOT_WAYLAND_MODIFIER_CAPS_LOCK = 1u << 4,
+  PLAINROOT_WAYLAND_MODIFIER_NUM_LOCK = 1u << 5,
+};
+
+typedef struct plainroot_wayland_event_v1 {
+  uint32_t struct_size;
+  uint32_t type;
+  /* Type-specific event flags, e.g. pressed/released or scroll axis. */
+  uint32_t flags;
+  uint32_t time_milliseconds;
+  uint64_t window_id;
+  uint64_t output_id;
+  /* Linux evdev key/button code. For keys, keysym is an XKB keysym. */
+  uint32_t code;
+  uint32_t keysym;
+  uint32_t modifiers;
+  /* Configure dimensions and keyboard repeat rate/delay use these fields. */
+  int32_t width;
+  int32_t height;
+  /* Configure scale; pointer position and axis values are logical units. */
+  float scale;
+  float x;
+  float y;
+  float delta_x;
+  float delta_y;
+} plainroot_wayland_event_v1;
+
+typedef struct plainroot_wayland_window_state_v1 {
+  uint32_t struct_size;
+  uint32_t flags;
+  uint64_t window_id;
+  uint64_t generation;
+  uint32_t width;
+  uint32_t height;
+  float scale;
+} plainroot_wayland_window_state_v1;
+
+enum plainroot_wayland_window_state_flags_v1 {
+  PLAINROOT_WAYLAND_WINDOW_CONFIGURED = 1u << 0,
+  PLAINROOT_WAYLAND_WINDOW_CLOSE_REQUESTED = 1u << 1,
+  PLAINROOT_WAYLAND_WINDOW_KEYBOARD_FOCUSED = 1u << 2,
+  PLAINROOT_WAYLAND_WINDOW_POINTER_ENTERED = 1u << 3,
+};
+
+PLAINROOT_WAYLAND_API uint32_t plainroot_wayland_abi_version(void);
+
+/* The display owns its connection, event queue, outputs, and windows. All API
+ * calls for a display must be made from the thread that created it. Dispatch
+ * receives protocol events into the queue; applications retrieve them with
+ * next_event() so rendering never runs inside a Wayland protocol callback. */
+PLAINROOT_WAYLAND_API int plainroot_wayland_display_create(
+    const plainroot_wayland_display_options_v1 *options,
+    plainroot_wayland_display **display, char *error_buffer,
+    size_t error_buffer_size);
+PLAINROOT_WAYLAND_API void plainroot_wayland_display_destroy(
+    plainroot_wayland_display *display);
+/* Borrowed connection descriptor for external event-loop polling. Do not read
+ * from or close it. Call dispatch() after it becomes readable. */
+PLAINROOT_WAYLAND_API int plainroot_wayland_display_file_descriptor(
+    plainroot_wayland_display *display);
+/* timeout -1 waits indefinitely; zero polls without waiting. Nonzero means the
+ * dispatch succeeded, including when it timed out without receiving events. */
+PLAINROOT_WAYLAND_API int plainroot_wayland_display_dispatch(
+    plainroot_wayland_display *display, int timeout_milliseconds,
+    char *error_buffer, size_t error_buffer_size);
+/* Returns one when an event was copied, zero when the queue is empty or the
+ * arguments are invalid. Event coordinates are logical surface units. Key and
+ * button codes are Linux evdev codes; keysyms use XKB values. Repeat-info
+ * events store rate/delay in width/height. */
+PLAINROOT_WAYLAND_API int plainroot_wayland_display_next_event(
+    plainroot_wayland_display *display, plainroot_wayland_event_v1 *event);
+PLAINROOT_WAYLAND_API size_t plainroot_wayland_display_output_count(
+    const plainroot_wayland_display *display);
+PLAINROOT_WAYLAND_API int plainroot_wayland_display_get_output(
+    const plainroot_wayland_display *display, size_t index,
+    plainroot_wayland_output_v1 *output);
+
+PLAINROOT_WAYLAND_API int plainroot_wayland_window_create(
+    plainroot_wayland_display *display,
+    const plainroot_wayland_window_options_v1 *options,
+    plainroot_wayland_window **window, char *error_buffer,
+    size_t error_buffer_size);
+/* Creates a layer-shell surface using the same opaque lifecycle handle as a
+ * toplevel window. Requires zwlr_layer_shell_v1 from the compositor. */
+PLAINROOT_WAYLAND_API int plainroot_wayland_layer_surface_create_v1(
+    plainroot_wayland_display *display,
+    const plainroot_wayland_layer_surface_options_v1 *options,
+    plainroot_wayland_window **surface, char *error_buffer,
+    size_t error_buffer_size);
+PLAINROOT_WAYLAND_API void plainroot_wayland_window_destroy(
+    plainroot_wayland_window *window);
+PLAINROOT_WAYLAND_API int plainroot_wayland_window_get_state(
+    const plainroot_wayland_window *window,
+    plainroot_wayland_window_state_v1 *state);
+PLAINROOT_WAYLAND_API uint64_t plainroot_wayland_window_id(
+    const plainroot_wayland_window *window);
+PLAINROOT_WAYLAND_API int plainroot_wayland_window_set_title(
+    plainroot_wayland_window *window, const char *title);
+PLAINROOT_WAYLAND_API int plainroot_wayland_window_set_minimum_size(
+    plainroot_wayland_window *window, uint32_t width, uint32_t height);
+/* Request one compositor paced frame. The matching
+ * WINDOW_FRAME_READY event is queued by display dispatch, never delivered
+ * from inside the Wayland callback. Only one request may be outstanding. */
+PLAINROOT_WAYLAND_API int plainroot_wayland_window_request_frame(
+    plainroot_wayland_window *window);
+
+/* Borrowed integration handles for graphics backends such as Vulkan. They are
+ * valid only while their owning display/window is alive and must not be
+ * destroyed or used from another thread. Destroy graphics surfaces and stop
+ * rendering before destroying their window. The ABI deliberately exposes
+ * void* instead of protocol headers. */
+PLAINROOT_WAYLAND_API void *plainroot_wayland_display_native_handle(
+    plainroot_wayland_display *display);
+PLAINROOT_WAYLAND_API void *plainroot_wayland_window_native_surface(
+    plainroot_wayland_window *window);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

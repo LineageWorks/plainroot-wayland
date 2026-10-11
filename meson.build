@@ -1,5 +1,5 @@
 project(
-  'lattice-wayland',
+  'plainroot-wayland',
   ['c', 'cpp'],
   version: '0.3.0',
   license: 'LGPL-3.0-or-later',
@@ -49,7 +49,7 @@ layer_shell_code = custom_target(
 )
 
 wayland_library = library(
-  'lattice-wayland',
+  'plainroot-wayland',
   [
     'src/display.cpp',
     'src/events.cpp',
@@ -67,26 +67,26 @@ wayland_library = library(
   ],
   dependencies: [wayland_dep, xkbcommon_dep],
   include_directories: include_directories('include', '.'),
-  cpp_args: ['-DLATTICE_WAYLAND_BUILD', '-fvisibility-inlines-hidden'],
+  cpp_args: ['-DPLAINROOT_WAYLAND_BUILD', '-fvisibility-inlines-hidden'],
   c_args: ['-fvisibility=hidden'],
   version: meson.project_version(),
   soversion: '0',
   gnu_symbol_visibility: 'hidden',
   link_args: ['-Wl,--version-script=' +
-    (meson.current_source_dir() / 'lattice-wayland.map')],
-  link_depends: files('lattice-wayland.map'),
+    (meson.current_source_dir() / 'plainroot-wayland.map')],
+  link_depends: files('plainroot-wayland.map'),
   install: true,
 )
 
 install_headers(
-  'include/lattice/wayland/wayland.h',
-  subdir: 'lattice/wayland',
+  'include/plainroot/wayland/wayland.h',
+  subdir: 'plainroot/wayland',
 )
 
 pkg = import('pkgconfig')
 pkg.generate(
   wayland_library,
-  name: 'lattice-wayland',
+  name: 'plainroot-wayland',
   description: 'Compositor-neutral Wayland client, outputs, windows, and input',
   version: meson.project_version(),
   subdirs: '.',
@@ -95,7 +95,7 @@ pkg.generate(
 
 if get_option('build_probe')
   executable(
-    'lattice-wayland-probe',
+    'plainroot-wayland-probe',
     'examples/probe.c',
     link_with: wayland_library,
     include_directories: include_directories('include'),
