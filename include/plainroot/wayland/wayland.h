@@ -59,6 +59,10 @@ typedef struct plainroot_wayland_window_options_v1 {
   uint32_t initial_height;
   uint32_t minimum_width;
   uint32_t minimum_height;
+  /* Optional logical-unit limits; zero means unbounded. Older callers may
+   * omit both fields by passing the original structure size. */
+  uint32_t maximum_width;
+  uint32_t maximum_height;
 } plainroot_wayland_window_options_v1;
 
 /* Layer surfaces are optional compositor capabilities. A zero width or

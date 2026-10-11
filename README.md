@@ -30,6 +30,9 @@ requests one compositor paced frame; dispatch queues a
 `PLAINROOT_WAYLAND_EVENT_WINDOW_FRAME_READY` event, leaving the application to
 render after it drains the event queue. At scales above one, the library sets
 the Wayland surface buffer scale before the next committed buffer.
+Toplevel creation accepts optional logical minimum and maximum dimensions.
+Zero means that the corresponding limit is unbounded; the compositor applies
+these limits while choosing the configured size.
 
 Layer surfaces use the same opaque lifecycle handle and frame events as
 toplevels. `plainroot_wayland_layer_surface_create_v1()` accepts an output ID,
@@ -57,7 +60,7 @@ meson compile -C build-probe
 ```
 
 The public header is `<plainroot/wayland/wayland.h>`. Meson/pkg-config consumers
-depend on `plainroot-wayland >= 0.3.0`.
+depend on `plainroot-wayland >= 0.4.0`.
 
 ## License
 

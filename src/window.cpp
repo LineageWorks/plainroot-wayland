@@ -15,19 +15,30 @@ int plainroot_wayland_window_create(
               "a valid initialized Wayland display is required");
     return 0;
   }
-  if (options != nullptr &&
-      options->struct_size < sizeof(plainroot_wayland_window_options_v1)) {
+  constexpr auto legacy_options_size =
+      offsetof(plainroot_wayland_window_options_v1, maximum_width);
+  if (options != nullptr && options->struct_size < legacy_options_size) {
     set_error(error_buffer, error_buffer_size,
               "window options have an unsupported structure size");
     return 0;
   }
+  const bool has_size_limits =
+      options != nullptr && options->struct_size >=
+                                sizeof(plainroot_wayland_window_options_v1);
   if (options != nullptr &&
       (options->initial_width > static_cast<uint32_t>(INT32_MAX) ||
        options->initial_height > static_cast<uint32_t>(INT32_MAX) ||
        options->minimum_width > static_cast<uint32_t>(INT32_MAX) ||
-       options->minimum_height > static_cast<uint32_t>(INT32_MAX))) {
+       options->minimum_height > static_cast<uint32_t>(INT32_MAX) ||
+       (has_size_limits &&
+        (options->maximum_width > static_cast<uint32_t>(INT32_MAX) ||
+         options->maximum_height > static_cast<uint32_t>(INT32_MAX) ||
+         (options->maximum_width != 0 &&
+          options->maximum_width < options->minimum_width) ||
+         (options->maximum_height != 0 &&
+          options->maximum_height < options->minimum_height))))) {
     set_error(error_buffer, error_buffer_size,
-              "window dimensions exceed the Wayland protocol range");
+              "window dimensions or size limits are invalid");
     return 0;
   }
 
@@ -44,6 +55,10 @@ int plainroot_wayland_window_create(
         window->height = options->initial_height;
       window->minimum_width = options->minimum_width;
       window->minimum_height = options->minimum_height;
+      if (has_size_limits) {
+        window->maximum_width = options->maximum_width;
+        window->maximum_height = options->maximum_height;
+      }
     }
     if (window->title.empty()) window->title = "PlainrootDE Application";
     if (window->app_id.empty()) window->app_id = "org.plainroot.Application";
@@ -84,6 +99,9 @@ int plainroot_wayland_window_create(
     xdg_toplevel_set_min_size(window->toplevel,
                               static_cast<int32_t>(window->minimum_width),
                               static_cast<int32_t>(window->minimum_height));
+    xdg_toplevel_set_max_size(window->toplevel,
+                              static_cast<int32_t>(window->maximum_width),
+                              static_cast<int32_t>(window->maximum_height));
     auto *raw_window = window.get();
     const auto [window_it, inserted] =
         display->windows.emplace(window->id, nullptr);

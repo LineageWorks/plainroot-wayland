@@ -50,6 +50,8 @@ struct plainroot_wayland_window {
   uint32_t height = 600;
   uint32_t minimum_width = 0;
   uint32_t minimum_height = 0;
+  uint32_t maximum_width = 0;
+  uint32_t maximum_height = 0;
   float scale = 1.0F;
   int32_t preferred_scale = 0;
   uint64_t generation = 1;
