@@ -13,12 +13,16 @@ void destroy_display(plainroot_wayland_display *display) noexcept {
   for (auto &[id, window] : display->windows)
     destroy_window(window.get());
   display->windows.clear();
+  destroy_clipboard(display);
   if (display->pointer != nullptr) wl_pointer_destroy(display->pointer);
   if (display->keyboard != nullptr) wl_keyboard_destroy(display->keyboard);
   display->pointer = nullptr;
   display->keyboard = nullptr;
   if (display->seat != nullptr) wl_seat_destroy(display->seat);
   display->seat = nullptr;
+  if (display->data_device_manager != nullptr)
+    wl_data_device_manager_destroy(display->data_device_manager);
+  display->data_device_manager = nullptr;
   for (auto &[id, output] : display->outputs) {
     if (output->object != nullptr) wl_output_destroy(output->object);
   }

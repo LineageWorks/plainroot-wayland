@@ -13,8 +13,9 @@ The client targets Hyprland and other Wayland compositors without depending on
 compositor-specific IPC. The compositor owns toplevel placement and tiling.
 `wl_output` metadata and compositor configure events drive output and surface
 state. Layer-shell is detected as an optional capability; ordinary toplevels
-continue to work when it is unavailable. Fractional scaling, text-input
-methods, and touchpad-specific gestures remain future optional capabilities.
+continue to work when it is unavailable. The core data-device protocol
+provides UTF-8 clipboard text. Fractional scaling, text-input methods, and
+touchpad-specific gestures remain future optional capabilities.
 
 Applications dispatch protocol events into a library-owned queue, then read
 them with `plainroot_wayland_display_next_event()`. Application work therefore
@@ -60,7 +61,7 @@ meson compile -C build-probe
 ```
 
 The public header is `<plainroot/wayland/wayland.h>`. Meson/pkg-config consumers
-depend on `plainroot-wayland >= 0.4.0`.
+depend on `plainroot-wayland >= 0.5.0`.
 
 ## License
 

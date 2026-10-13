@@ -58,6 +58,7 @@ void update_seat(plainroot_wayland_display *display, uint32_t capabilities) {
     wl_pointer_destroy(display->pointer);
     display->pointer = nullptr;
   }
+  update_data_device(display);
 }
 
 void seat_capabilities(void *data, wl_seat *, uint32_t capabilities) {

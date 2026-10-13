@@ -106,11 +106,13 @@ void keyboard_leave(void *data, wl_keyboard *, uint32_t, wl_surface *surface) {
   if (display->keyboard_window == window) display->keyboard_window = nullptr;
 }
 
-void keyboard_key(void *data, wl_keyboard *, uint32_t, uint32_t time,
+void keyboard_key(void *data, wl_keyboard *, uint32_t serial, uint32_t time,
                   uint32_t key, uint32_t state) {
   auto *display = static_cast<plainroot_wayland_display *>(data);
   auto *window = display == nullptr ? nullptr : display->keyboard_window;
   if (display == nullptr || window == nullptr) return;
+  if (state == WL_KEYBOARD_KEY_STATE_PRESSED)
+    display->last_input_serial = serial;
   if (display->key_state != nullptr)
     xkb_state_update_key(display->key_state, key + 8,
                          state == WL_KEYBOARD_KEY_STATE_PRESSED

@@ -65,6 +65,17 @@ void registry_global(void *data, wl_registry *registry, uint32_t name,
         display->layer_shell_version));
     return;
   }
+  if (std::strcmp(interface, wl_data_device_manager_interface.name) == 0 &&
+      display->data_device_manager == nullptr) {
+    const uint32_t bind_version =
+        std::min(version, static_cast<uint32_t>(
+                              wl_data_device_manager_interface.version));
+    display->data_device_manager =
+        static_cast<wl_data_device_manager *>(wl_registry_bind(
+            registry, name, &wl_data_device_manager_interface, bind_version));
+    update_data_device(display);
+    return;
+  }
   if (std::strcmp(interface, wl_seat_interface.name) == 0 &&
       display->seat == nullptr) {
     const uint32_t bind_version =

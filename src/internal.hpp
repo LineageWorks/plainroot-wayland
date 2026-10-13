@@ -17,6 +17,7 @@
 #include <string>
 #include <thread>
 #include <unordered_map>
+#include <vector>
 
 struct plainroot_wayland_output_state {
   plainroot_wayland_display *display = nullptr;
@@ -66,6 +67,12 @@ struct plainroot_wayland_window {
   std::string app_id;
 };
 
+struct plainroot_wayland_clipboard_source {
+  plainroot_wayland_display *display = nullptr;
+  wl_data_source *object = nullptr;
+  std::string text;
+};
+
 struct plainroot_wayland_display {
   wl_display *connection = nullptr;
   wl_registry *registry = nullptr;
@@ -74,6 +81,8 @@ struct plainroot_wayland_display {
   zwlr_layer_shell_v1 *layer_shell = nullptr;
   uint32_t layer_shell_version = 0;
   wl_seat *seat = nullptr;
+  wl_data_device_manager *data_device_manager = nullptr;
+  wl_data_device *data_device = nullptr;
   uint32_t seat_global_name = 0;
   wl_pointer *pointer = nullptr;
   wl_keyboard *keyboard = nullptr;
@@ -88,6 +97,14 @@ struct plainroot_wayland_display {
   std::unordered_map<wl_output *, uint64_t> output_objects;
   std::map<uint64_t, std::unique_ptr<plainroot_wayland_window>> windows;
   std::unordered_map<wl_surface *, plainroot_wayland_window *> surfaces;
+  std::unordered_map<wl_data_offer *, std::vector<std::string>> data_offers;
+  std::unordered_map<wl_data_source *,
+                     std::unique_ptr<plainroot_wayland_clipboard_source>>
+      clipboard_sources;
+  wl_data_offer *selection_offer = nullptr;
+  wl_data_source *current_clipboard_source = nullptr;
+  std::string received_clipboard_text;
+  uint32_t last_input_serial = 0;
   std::deque<plainroot_wayland_event_v1> events;
   plainroot_wayland_window *keyboard_window = nullptr;
   plainroot_wayland_window *pointer_window = nullptr;
@@ -113,6 +130,8 @@ const xdg_toplevel_listener &toplevel_protocol_listener();
 const wl_surface_listener &surface_protocol_listener();
 void remove_output(plainroot_wayland_display *display, uint32_t global_name);
 void update_seat(plainroot_wayland_display *display, uint32_t capabilities);
+void update_data_device(plainroot_wayland_display *display);
+void destroy_clipboard(plainroot_wayland_display *display) noexcept;
 
 void registry_global(void *data, wl_registry *registry, uint32_t name,
                      const char *interface, uint32_t version);

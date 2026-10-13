@@ -65,11 +65,13 @@ void pointer_motion(void *data, wl_pointer *, uint32_t time, wl_fixed_t x,
   enqueue(display, event);
 }
 
-void pointer_button(void *data, wl_pointer *, uint32_t, uint32_t time,
+void pointer_button(void *data, wl_pointer *, uint32_t serial, uint32_t time,
                     uint32_t button, uint32_t state) {
   auto *display = static_cast<plainroot_wayland_display *>(data);
   auto *window = display == nullptr ? nullptr : display->pointer_window;
   if (window == nullptr) return;
+  if (state == WL_POINTER_BUTTON_STATE_PRESSED)
+    display->last_input_serial = serial;
   auto event = make_event(PLAINROOT_WAYLAND_EVENT_POINTER_BUTTON, window->id);
   event.time_milliseconds = time;
   event.code = button;

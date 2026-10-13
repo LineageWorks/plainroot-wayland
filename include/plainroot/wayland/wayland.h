@@ -224,6 +224,22 @@ PLAINROOT_WAYLAND_API int plainroot_wayland_display_get_output(
     const plainroot_wayland_display *display, size_t index,
     plainroot_wayland_output_v1 *output);
 
+/* Clipboard text uses the Wayland data-device text MIME types. Get returns a
+ * borrowed NUL-terminated UTF-8 buffer, valid until the next clipboard read or
+ * display destruction. It may wait up to timeout_milliseconds for the owner
+ * to provide the requested data; timeout must be greater than zero. An empty
+ * clipboard or a selection without a supported text MIME type succeeds with
+ * an empty string. */
+PLAINROOT_WAYLAND_API int plainroot_wayland_display_get_clipboard_text_v1(
+    plainroot_wayland_display *display, uint32_t timeout_milliseconds,
+    const char **utf8, size_t *utf8_length, char *error_buffer,
+    size_t error_buffer_size);
+/* Set uses the most recent keyboard or pointer input serial. Call from the
+ * display's owner thread while handling a user input event. */
+PLAINROOT_WAYLAND_API int plainroot_wayland_display_set_clipboard_text_v1(
+    plainroot_wayland_display *display, const char *utf8, size_t utf8_length,
+    char *error_buffer, size_t error_buffer_size);
+
 PLAINROOT_WAYLAND_API int plainroot_wayland_window_create(
     plainroot_wayland_display *display,
     const plainroot_wayland_window_options_v1 *options,
