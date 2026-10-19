@@ -1,7 +1,7 @@
 project(
   'plainroot-wayland',
   ['c', 'cpp'],
-  version: '0.5.0',
+  version: '0.5.1',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -13,6 +13,7 @@ project(
 )
 
 wayland_dep = dependency('wayland-client', version: '>= 1.22')
+wayland_cursor_dep = dependency('wayland-cursor', version: '>= 1.22')
 xkbcommon_dep = dependency('xkbcommon', version: '>= 1.0')
 wayland_protocols_dep = dependency('wayland-protocols', version: '>= 1.31')
 wayland_scanner = find_program('wayland-scanner')
@@ -66,7 +67,7 @@ wayland_library = library(
     layer_shell_header,
     layer_shell_code,
   ],
-  dependencies: [wayland_dep, xkbcommon_dep],
+  dependencies: [wayland_dep, wayland_cursor_dep, xkbcommon_dep],
   include_directories: include_directories('include', '.'),
   cpp_args: ['-DPLAINROOT_WAYLAND_BUILD', '-fvisibility-inlines-hidden'],
   c_args: ['-fvisibility=hidden'],
@@ -91,7 +92,11 @@ pkg.generate(
   description: 'Compositor-neutral Wayland client, outputs, windows, and input',
   version: meson.project_version(),
   subdirs: '.',
-  requires_private: ['wayland-client >= 1.22', 'xkbcommon >= 1.0'],
+  requires_private: [
+    'wayland-client >= 1.22',
+    'wayland-cursor >= 1.22',
+    'xkbcommon >= 1.0',
+  ],
 )
 
 if get_option('build_probe')

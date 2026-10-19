@@ -1,6 +1,112 @@
 #include "internal.hpp"
 
+#include <cerrno>
+#include <cstdlib>
+#include <limits>
+
 namespace plainroot::wayland::internal {
+namespace {
+
+int cursor_size_from_environment() noexcept {
+  constexpr int fallback_size = 24;
+  constexpr long maximum_size = 512;
+  const char *value = std::getenv("XCURSOR_SIZE");
+  if (value == nullptr || *value == '\0') return fallback_size;
+
+  errno = 0;
+  char *end = nullptr;
+  const long size = std::strtol(value, &end, 10);
+  if (errno != 0 || end == value || *end != '\0' || size <= 0 ||
+      size > maximum_size)
+    return fallback_size;
+  return static_cast<int>(size);
+}
+
+wl_cursor *default_cursor(wl_cursor_theme *theme) noexcept {
+  constexpr const char *names[] = {"left_ptr", "default", "arrow"};
+  for (const char *name : names) {
+    if (auto *cursor = wl_cursor_theme_get_cursor(theme, name)) return cursor;
+  }
+  return nullptr;
+}
+
+wl_cursor_theme *load_cursor_theme(const char *name, int size,
+                                  wl_shm *shared_memory) noexcept {
+  auto *theme = wl_cursor_theme_load(name, size, shared_memory);
+  if (theme != nullptr && default_cursor(theme) == nullptr) {
+    wl_cursor_theme_destroy(theme);
+    return nullptr;
+  }
+  return theme;
+}
+
+void set_default_cursor(plainroot_wayland_display *display, wl_pointer *pointer,
+                        uint32_t serial) noexcept {
+  if (display == nullptr || pointer == nullptr) return;
+  initialize_pointer_cursor(display);
+  if (display->cursor_theme == nullptr || display->cursor_surface == nullptr)
+    return;
+
+  auto *cursor = default_cursor(display->cursor_theme);
+  if (cursor == nullptr || cursor->image_count == 0 ||
+      cursor->images == nullptr || cursor->images[0] == nullptr)
+    return;
+  auto *image = cursor->images[0];
+  constexpr auto maximum_dimension =
+      static_cast<uint32_t>(std::numeric_limits<int32_t>::max());
+  if (image->width > maximum_dimension || image->height > maximum_dimension ||
+      image->hotspot_x > maximum_dimension ||
+      image->hotspot_y > maximum_dimension)
+    return;
+  auto *buffer = wl_cursor_image_get_buffer(image);
+  if (buffer == nullptr) return;
+
+  wl_pointer_set_cursor(pointer, serial, display->cursor_surface,
+                        static_cast<int32_t>(image->hotspot_x),
+                        static_cast<int32_t>(image->hotspot_y));
+  wl_surface_attach(display->cursor_surface, buffer, 0, 0);
+  wl_surface_damage(display->cursor_surface, 0, 0,
+                    static_cast<int32_t>(image->width),
+                    static_cast<int32_t>(image->height));
+  wl_surface_commit(display->cursor_surface);
+}
+
+}  // namespace
+
+void initialize_pointer_cursor(plainroot_wayland_display *display) noexcept {
+  if (display == nullptr) return;
+  if (display->shared_memory != nullptr && display->cursor_theme == nullptr) {
+    const char *theme_name = std::getenv("XCURSOR_THEME");
+    if (theme_name != nullptr && *theme_name == '\0') theme_name = nullptr;
+    const int size = cursor_size_from_environment();
+    display->cursor_theme =
+        load_cursor_theme(theme_name, size, display->shared_memory);
+    if (display->cursor_theme == nullptr && theme_name != nullptr)
+      display->cursor_theme = load_cursor_theme(nullptr, size,
+                                                display->shared_memory);
+    if (display->cursor_theme == nullptr)
+      display->cursor_theme = load_cursor_theme(
+          "Adwaita", size, display->shared_memory);
+  }
+  if (display->compositor != nullptr && display->cursor_surface == nullptr)
+    display->cursor_surface = wl_compositor_create_surface(display->compositor);
+}
+
+void destroy_pointer_cursor(plainroot_wayland_display *display) noexcept {
+  if (display == nullptr) return;
+  if (display->cursor_surface != nullptr) {
+    wl_surface_destroy(display->cursor_surface);
+    display->cursor_surface = nullptr;
+  }
+  if (display->cursor_theme != nullptr) {
+    wl_cursor_theme_destroy(display->cursor_theme);
+    display->cursor_theme = nullptr;
+  }
+  if (display->shared_memory != nullptr) {
+    wl_shm_destroy(display->shared_memory);
+    display->shared_memory = nullptr;
+  }
+}
 
 const wl_pointer_listener &pointer_protocol_listener() {
   static const wl_pointer_listener listener = {
@@ -19,7 +125,8 @@ const wl_pointer_listener &pointer_protocol_listener() {
   return listener;
 }
 
-void pointer_enter(void *data, wl_pointer *, uint32_t, wl_surface *surface,
+void pointer_enter(void *data, wl_pointer *pointer, uint32_t serial,
+                   wl_surface *surface,
                    wl_fixed_t x, wl_fixed_t y) {
   auto *display = static_cast<plainroot_wayland_display *>(data);
   if (display == nullptr) return;
@@ -28,6 +135,7 @@ void pointer_enter(void *data, wl_pointer *, uint32_t, wl_surface *surface,
   display->pointer_window = window;
   display->pointer_x = wl_fixed_to_double(x);
   display->pointer_y = wl_fixed_to_double(y);
+  if (window != nullptr) set_default_cursor(display, pointer, serial);
   if (window != nullptr) {
     window->pointer_entered = true;
     auto event = make_event(PLAINROOT_WAYLAND_EVENT_POINTER_ENTER, window->id);

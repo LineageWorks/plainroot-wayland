@@ -20,6 +20,7 @@ void destroy_display(plainroot_wayland_display *display) noexcept {
   display->keyboard = nullptr;
   if (display->seat != nullptr) wl_seat_destroy(display->seat);
   display->seat = nullptr;
+  destroy_pointer_cursor(display);
   if (display->data_device_manager != nullptr)
     wl_data_device_manager_destroy(display->data_device_manager);
   display->data_device_manager = nullptr;

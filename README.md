@@ -45,8 +45,10 @@ application requests a layer surface.
 
 ## Build
 
-Dependencies are `wayland-client`, `wayland-protocols`, `wayland-scanner`, and
-`xkbcommon`.
+Dependencies are `wayland-client`, `wayland-cursor`, `wayland-protocols`,
+`wayland-scanner`, and `xkbcommon`. The library sets the themed default pointer
+cursor when Wayland pointer focus enters one of its windows, using the active
+`XCURSOR_THEME` and `XCURSOR_SIZE` environment values when available.
 
 ```sh
 meson setup builddir --prefix=/usr/local
@@ -61,7 +63,7 @@ meson compile -C build-probe
 ```
 
 The public header is `<plainroot/wayland/wayland.h>`. Meson/pkg-config consumers
-depend on `plainroot-wayland >= 0.5.0`.
+depend on `plainroot-wayland >= 0.5.1`.
 
 ## License
 

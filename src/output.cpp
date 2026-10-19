@@ -45,6 +45,14 @@ void registry_global(void *data, wl_registry *registry, uint32_t name,
         std::min(version, static_cast<uint32_t>(wl_compositor_interface.version));
     display->compositor = static_cast<wl_compositor *>(wl_registry_bind(
         registry, name, &wl_compositor_interface, bind_version));
+    initialize_pointer_cursor(display);
+    return;
+  }
+  if (std::strcmp(interface, wl_shm_interface.name) == 0 &&
+      display->shared_memory == nullptr) {
+    display->shared_memory = static_cast<wl_shm *>(wl_registry_bind(
+        registry, name, &wl_shm_interface, 1));
+    initialize_pointer_cursor(display);
     return;
   }
   if (std::strcmp(interface, xdg_wm_base_interface.name) == 0 &&

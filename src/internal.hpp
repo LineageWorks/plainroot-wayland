@@ -7,6 +7,7 @@
 #include "wlr-layer-shell-client-protocol.h"
 
 #include <wayland-client.h>
+#include <wayland-cursor.h>
 #include <xkbcommon/xkbcommon.h>
 
 #include <cstdint>
@@ -77,6 +78,9 @@ struct plainroot_wayland_display {
   wl_display *connection = nullptr;
   wl_registry *registry = nullptr;
   wl_compositor *compositor = nullptr;
+  wl_shm *shared_memory = nullptr;
+  wl_cursor_theme *cursor_theme = nullptr;
+  wl_surface *cursor_surface = nullptr;
   xdg_wm_base *wm_base = nullptr;
   zwlr_layer_shell_v1 *layer_shell = nullptr;
   uint32_t layer_shell_version = 0;
@@ -130,6 +134,8 @@ const xdg_toplevel_listener &toplevel_protocol_listener();
 const wl_surface_listener &surface_protocol_listener();
 void remove_output(plainroot_wayland_display *display, uint32_t global_name);
 void update_seat(plainroot_wayland_display *display, uint32_t capabilities);
+void initialize_pointer_cursor(plainroot_wayland_display *display) noexcept;
+void destroy_pointer_cursor(plainroot_wayland_display *display) noexcept;
 void update_data_device(plainroot_wayland_display *display);
 void destroy_clipboard(plainroot_wayland_display *display) noexcept;
 
