@@ -103,6 +103,24 @@ typedef struct plainroot_wayland_output_v1 {
   char model[128];
 } plainroot_wayland_output_v1;
 
+/* Additional descriptors that an embedding event loop needs to wait on while
+ * the Wayland connection is prepared for reading. */
+typedef struct plainroot_wayland_poll_fd_v1 {
+  uint32_t struct_size;
+  int32_t fd;
+  uint32_t events;
+  uint32_t revents;
+} plainroot_wayland_poll_fd_v1;
+
+enum plainroot_wayland_poll_flags_v1 {
+  PLAINROOT_WAYLAND_POLL_READABLE = 1u << 0,
+  PLAINROOT_WAYLAND_POLL_WRITABLE = 1u << 1,
+  PLAINROOT_WAYLAND_POLL_PRIORITY = 1u << 2,
+  PLAINROOT_WAYLAND_POLL_ERROR = 1u << 3,
+  PLAINROOT_WAYLAND_POLL_HANGUP = 1u << 4,
+  PLAINROOT_WAYLAND_POLL_INVALID = 1u << 5,
+};
+
 enum plainroot_wayland_output_transform_v1 {
   PLAINROOT_WAYLAND_OUTPUT_TRANSFORM_NORMAL = 0,
   PLAINROOT_WAYLAND_OUTPUT_TRANSFORM_90 = 1,
@@ -211,6 +229,15 @@ PLAINROOT_WAYLAND_API int plainroot_wayland_display_file_descriptor(
  * dispatch succeeded, including when it timed out without receiving events. */
 PLAINROOT_WAYLAND_API int plainroot_wayland_display_dispatch(
     plainroot_wayland_display *display, int timeout_milliseconds,
+    char *error_buffer, size_t error_buffer_size);
+/* Waits for Wayland events or any additional descriptor, while preserving
+ * libwayland's prepare-read/read/cancel protocol. Additional descriptors are
+ * borrowed and their revents fields are cleared then filled on return. A
+ * timeout is successful and returns zeroed revents. */
+PLAINROOT_WAYLAND_API int plainroot_wayland_display_dispatch_with_fds_v1(
+    plainroot_wayland_display *display,
+    plainroot_wayland_poll_fd_v1 *additional_fds,
+    size_t additional_fd_count, int timeout_milliseconds,
     char *error_buffer, size_t error_buffer_size);
 /* Returns one when an event was copied, zero when the queue is empty or the
  * arguments are invalid. Event coordinates are logical surface units. Key and
