@@ -65,6 +65,14 @@ void registry_global(void *data, wl_registry *registry, uint32_t name,
       xdg_wm_base_add_listener(display->wm_base, &wm_listener, display);
     return;
   }
+  if (std::strcmp(interface, zxdg_exporter_v2_interface.name) == 0 &&
+      display->xdg_exporter == nullptr) {
+    display->xdg_exporter = static_cast<zxdg_exporter_v2 *>(wl_registry_bind(
+        registry, name, &zxdg_exporter_v2_interface,
+        std::min(version,
+                 static_cast<uint32_t>(zxdg_exporter_v2_interface.version))));
+    return;
+  }
   if (std::strcmp(interface, zwlr_layer_shell_v1_interface.name) == 0 &&
       display->layer_shell == nullptr) {
     display->layer_shell_version = std::min(version, 4u);

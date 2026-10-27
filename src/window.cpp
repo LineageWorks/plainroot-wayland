@@ -1,5 +1,7 @@
 #include "internal.hpp"
 
+#include <cstring>
+
 extern "C" {
 
 int plainroot_wayland_window_create(
@@ -92,6 +94,22 @@ int plainroot_wayland_window_create(
                 "unable to create an xdg toplevel");
       destroy_window(window.get());
       return 0;
+    }
+
+    if (display->xdg_exporter != nullptr) {
+      window->exported = zxdg_exporter_v2_export_toplevel(
+          display->xdg_exporter, window->surface);
+      if (window->exported != nullptr) {
+        static const zxdg_exported_v2_listener exported_listener = {
+            plainroot::wayland::internal::exported_handle,
+        };
+        if (zxdg_exported_v2_add_listener(window->exported,
+                                          &exported_listener,
+                                          window.get()) != 0) {
+          zxdg_exported_v2_destroy(window->exported);
+          window->exported = nullptr;
+        }
+      }
     }
 
     xdg_toplevel_set_title(window->toplevel, window->title.c_str());
@@ -197,6 +215,21 @@ int plainroot_wayland_window_set_minimum_size(plainroot_wayland_window *window,
   window->minimum_height = height;
   xdg_toplevel_set_min_size(window->toplevel, static_cast<int32_t>(width),
                             static_cast<int32_t>(height));
+  return 1;
+}
+
+int plainroot_wayland_window_get_exported_handle_v1(
+    const plainroot_wayland_window *window, char *handle_buffer,
+    size_t handle_buffer_size, size_t *handle_length) {
+  if (handle_length != nullptr) *handle_length = 0;
+  if (window == nullptr || handle_buffer == nullptr || handle_length == nullptr ||
+      !plainroot::wayland::internal::owner_thread(window->display) ||
+      window->exported_handle.empty())
+    return 0;
+  *handle_length = window->exported_handle.size();
+  if (handle_buffer_size <= window->exported_handle.size()) return 0;
+  std::memcpy(handle_buffer, window->exported_handle.c_str(),
+              window->exported_handle.size() + 1);
   return 1;
 }
 

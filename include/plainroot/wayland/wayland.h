@@ -290,6 +290,15 @@ PLAINROOT_WAYLAND_API int plainroot_wayland_window_set_title(
     plainroot_wayland_window *window, const char *title);
 PLAINROOT_WAYLAND_API int plainroot_wayland_window_set_minimum_size(
     plainroot_wayland_window *window, uint32_t width, uint32_t height);
+/* Copies the optional xdg-foreign v2 handle for this xdg toplevel. Returns
+ * one when the handle is ready and copied, or zero when the compositor does
+ * not support xdg-foreign, the handle is not ready yet, or the buffer is too
+ * small. handle_length receives the required length excluding NUL when known.
+ * The handle is intended for parented desktop-portal requests as
+ * "wayland:<handle>". */
+PLAINROOT_WAYLAND_API int plainroot_wayland_window_get_exported_handle_v1(
+    const plainroot_wayland_window *window, char *handle_buffer,
+    size_t handle_buffer_size, size_t *handle_length);
 /* Request one compositor paced frame. The matching
  * WINDOW_FRAME_READY event is queued by display dispatch, never delivered
  * from inside the Wayland callback. Only one request may be outstanding. */

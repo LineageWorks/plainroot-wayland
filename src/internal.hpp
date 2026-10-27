@@ -4,6 +4,7 @@
 #include <plainroot/wayland/wayland.h>
 
 #include "xdg-shell-client-protocol.h"
+#include "xdg-foreign-client-protocol.h"
 #include "wlr-layer-shell-client-protocol.h"
 
 #include <wayland-client.h>
@@ -47,6 +48,7 @@ struct plainroot_wayland_window {
   wl_callback *frame_callback = nullptr;
   xdg_surface *xdg = nullptr;
   xdg_toplevel *toplevel = nullptr;
+  zxdg_exported_v2 *exported = nullptr;
   zwlr_layer_surface_v1 *layer_surface = nullptr;
   uint32_t width = 800;
   uint32_t height = 600;
@@ -66,6 +68,7 @@ struct plainroot_wayland_window {
   std::set<uint64_t> entered_outputs;
   std::string title;
   std::string app_id;
+  std::string exported_handle;
 };
 
 struct plainroot_wayland_clipboard_source {
@@ -82,6 +85,7 @@ struct plainroot_wayland_display {
   wl_cursor_theme *cursor_theme = nullptr;
   wl_surface *cursor_surface = nullptr;
   xdg_wm_base *wm_base = nullptr;
+  zxdg_exporter_v2 *xdg_exporter = nullptr;
   zwlr_layer_shell_v1 *layer_shell = nullptr;
   uint32_t layer_shell_version = 0;
   wl_seat *seat = nullptr;
@@ -156,6 +160,8 @@ void output_description(void *data, wl_output *output,
 
 void wm_ping(void *data, xdg_wm_base *wm_base, uint32_t serial);
 void surface_configure(void *data, xdg_surface *surface, uint32_t serial);
+void exported_handle(void *data, zxdg_exported_v2 *exported,
+                     const char *handle);
 void toplevel_configure(void *data, xdg_toplevel *toplevel, int32_t width,
                         int32_t height, wl_array *states);
 void toplevel_close(void *data, xdg_toplevel *toplevel);

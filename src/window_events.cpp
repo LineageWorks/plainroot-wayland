@@ -54,6 +54,10 @@ void destroy_window(plainroot_wayland_window *window) noexcept {
     zwlr_layer_surface_v1_destroy(window->layer_surface);
     window->layer_surface = nullptr;
   }
+  if (window->exported != nullptr) {
+    zxdg_exported_v2_destroy(window->exported);
+    window->exported = nullptr;
+  }
   if (window->toplevel != nullptr) {
     xdg_toplevel_destroy(window->toplevel);
     window->toplevel = nullptr;
@@ -90,6 +94,17 @@ void toplevel_close(void *data, xdg_toplevel *) {
 
 void toplevel_configure_bounds(void *, xdg_toplevel *, int32_t, int32_t) {}
 void toplevel_wm_capabilities(void *, xdg_toplevel *, wl_array *) {}
+
+void exported_handle(void *data, zxdg_exported_v2 *, const char *handle) {
+  auto *window = static_cast<plainroot_wayland_window *>(data);
+  if (window == nullptr || handle == nullptr || *handle == '\0') return;
+  try {
+    window->exported_handle = handle;
+  } catch (...) {
+    if (window->display != nullptr)
+      window->display->event_allocation_failed = true;
+  }
+}
 
 void surface_configure(void *data, xdg_surface *surface, uint32_t serial) {
   auto *window = static_cast<plainroot_wayland_window *>(data);

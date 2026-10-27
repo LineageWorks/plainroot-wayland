@@ -1,7 +1,7 @@
 project(
   'plainroot-wayland',
   ['c', 'cpp'],
-  version: '0.5.2',
+  version: '0.5.3',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -35,6 +35,23 @@ xdg_shell_code = custom_target(
   command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
 )
 
+xdg_foreign_xml = files(
+  wayland_protocols_dep.get_variable('pkgdatadir') /
+  'unstable/xdg-foreign/xdg-foreign-unstable-v2.xml',
+)
+xdg_foreign_header = custom_target(
+  'xdg-foreign-client-header',
+  input: xdg_foreign_xml,
+  output: 'xdg-foreign-client-protocol.h',
+  command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+)
+xdg_foreign_code = custom_target(
+  'xdg-foreign-private-code',
+  input: xdg_foreign_xml,
+  output: 'xdg-foreign-protocol.c',
+  command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
+)
+
 layer_shell_xml = files('protocols/wlr-layer-shell-unstable-v1.xml')
 layer_shell_header = custom_target(
   'wlr-layer-shell-client-header',
@@ -64,6 +81,8 @@ wayland_library = library(
     'src/layer_surface.cpp',
     xdg_shell_header,
     xdg_shell_code,
+    xdg_foreign_header,
+    xdg_foreign_code,
     layer_shell_header,
     layer_shell_code,
   ],
