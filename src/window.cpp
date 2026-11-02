@@ -9,6 +9,13 @@ void imported_parent_destroyed(void *data, zxdg_imported_v2 *imported) {
   if (window == nullptr || window->imported_parent != imported) return;
   zxdg_imported_v2_destroy(imported);
   window->imported_parent = nullptr;
+  if (!window->close_requested) {
+    window->close_requested = true;
+    plainroot::wayland::internal::enqueue(
+        window->display,
+        plainroot::wayland::internal::make_event(
+            PLAINROOT_WAYLAND_EVENT_WINDOW_CLOSE_REQUESTED, window->id));
+  }
 }
 
 const zxdg_imported_v2_listener &imported_parent_listener() {

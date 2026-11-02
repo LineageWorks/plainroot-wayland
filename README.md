@@ -41,6 +41,8 @@ the caller may request a modal presentation hint. Both protocols are optional;
 window creation still succeeds without them. The modal request is only a hint:
 the protocol leaves parent event filtering to clients and compositor policy may
 vary. Destroyed imported handles are consumed and released safely.
+The affected toplevel also receives the regular window-close-request event, so
+transient consumers can cancel their work through the ordinary close lifecycle.
 
 Layer surfaces use the same opaque lifecycle handle and frame events as
 toplevels. `plainroot_wayland_layer_surface_create_v1()` accepts an output ID,
