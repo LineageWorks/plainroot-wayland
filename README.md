@@ -34,6 +34,13 @@ the Wayland surface buffer scale before the next committed buffer.
 Toplevel creation accepts optional logical minimum and maximum dimensions.
 Zero means that the corresponding limit is unbounded; the compositor applies
 these limits while choosing the configured size.
+Newer window options can also import an `xdg-foreign` v2 parent handle to make
+a toplevel transient for a window owned by another client. When the installed
+Wayland protocols and compositor expose the testing `xdg-dialog-v1` interface,
+the caller may request a modal presentation hint. Both protocols are optional;
+window creation still succeeds without them. The modal request is only a hint:
+the protocol leaves parent event filtering to clients and compositor policy may
+vary. Destroyed imported handles are consumed and released safely.
 
 Layer surfaces use the same opaque lifecycle handle and frame events as
 toplevels. `plainroot_wayland_layer_surface_create_v1()` accepts an output ID,

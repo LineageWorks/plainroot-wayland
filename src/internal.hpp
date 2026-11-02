@@ -6,6 +6,9 @@
 #include "xdg-shell-client-protocol.h"
 #include "xdg-foreign-client-protocol.h"
 #include "wlr-layer-shell-client-protocol.h"
+#ifdef PLAINROOT_WAYLAND_HAS_XDG_DIALOG
+#include "xdg-dialog-client-protocol.h"
+#endif
 
 #include <wayland-client.h>
 #include <wayland-cursor.h>
@@ -49,6 +52,10 @@ struct plainroot_wayland_window {
   xdg_surface *xdg = nullptr;
   xdg_toplevel *toplevel = nullptr;
   zxdg_exported_v2 *exported = nullptr;
+  zxdg_imported_v2 *imported_parent = nullptr;
+#ifdef PLAINROOT_WAYLAND_HAS_XDG_DIALOG
+  xdg_dialog_v1 *dialog = nullptr;
+#endif
   zwlr_layer_surface_v1 *layer_surface = nullptr;
   uint32_t width = 800;
   uint32_t height = 600;
@@ -86,6 +93,10 @@ struct plainroot_wayland_display {
   wl_surface *cursor_surface = nullptr;
   xdg_wm_base *wm_base = nullptr;
   zxdg_exporter_v2 *xdg_exporter = nullptr;
+  zxdg_importer_v2 *xdg_importer = nullptr;
+#ifdef PLAINROOT_WAYLAND_HAS_XDG_DIALOG
+  xdg_wm_dialog_v1 *xdg_dialog_manager = nullptr;
+#endif
   zwlr_layer_shell_v1 *layer_shell = nullptr;
   uint32_t layer_shell_version = 0;
   wl_seat *seat = nullptr;

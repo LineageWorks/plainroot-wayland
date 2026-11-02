@@ -73,6 +73,25 @@ void registry_global(void *data, wl_registry *registry, uint32_t name,
                  static_cast<uint32_t>(zxdg_exporter_v2_interface.version))));
     return;
   }
+  if (std::strcmp(interface, zxdg_importer_v2_interface.name) == 0 &&
+      display->xdg_importer == nullptr) {
+    display->xdg_importer = static_cast<zxdg_importer_v2 *>(wl_registry_bind(
+        registry, name, &zxdg_importer_v2_interface,
+        std::min(version,
+                 static_cast<uint32_t>(zxdg_importer_v2_interface.version))));
+    return;
+  }
+#ifdef PLAINROOT_WAYLAND_HAS_XDG_DIALOG
+  if (std::strcmp(interface, xdg_wm_dialog_v1_interface.name) == 0 &&
+      display->xdg_dialog_manager == nullptr) {
+    display->xdg_dialog_manager =
+        static_cast<xdg_wm_dialog_v1 *>(wl_registry_bind(
+            registry, name, &xdg_wm_dialog_v1_interface,
+            std::min(version,
+                     static_cast<uint32_t>(xdg_wm_dialog_v1_interface.version))));
+    return;
+  }
+#endif
   if (std::strcmp(interface, zwlr_layer_shell_v1_interface.name) == 0 &&
       display->layer_shell == nullptr) {
     display->layer_shell_version = std::min(version, 4u);

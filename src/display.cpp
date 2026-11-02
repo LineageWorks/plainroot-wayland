@@ -42,6 +42,12 @@ void destroy_display(plainroot_wayland_display *display) noexcept {
   if (display->wm_base != nullptr) xdg_wm_base_destroy(display->wm_base);
   if (display->xdg_exporter != nullptr)
     zxdg_exporter_v2_destroy(display->xdg_exporter);
+  if (display->xdg_importer != nullptr)
+    zxdg_importer_v2_destroy(display->xdg_importer);
+#ifdef PLAINROOT_WAYLAND_HAS_XDG_DIALOG
+  if (display->xdg_dialog_manager != nullptr)
+    xdg_wm_dialog_v1_destroy(display->xdg_dialog_manager);
+#endif
   if (display->compositor != nullptr)
     wl_compositor_destroy(display->compositor);
   if (display->registry != nullptr) wl_registry_destroy(display->registry);

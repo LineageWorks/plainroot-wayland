@@ -63,6 +63,14 @@ typedef struct plainroot_wayland_window_options_v1 {
    * omit both fields by passing the original structure size. */
   uint32_t maximum_width;
   uint32_t maximum_height;
+  /* Optional raw xdg-foreign v2 handle of a parent toplevel. If present and
+   * the compositor supports xdg-foreign v2, this window is parented to it.
+   * Older callers may omit this appended field. */
+  const char *parent_window_handle;
+  /* Optional modal hint for a parented dialog. Requires the optional
+   * xdg-dialog-v1 protocol; it does not guarantee that parent input is
+   * filtered, since that remains the client's responsibility. */
+  uint32_t modal;
 } plainroot_wayland_window_options_v1;
 
 /* Layer surfaces are optional compositor capabilities. A zero width or

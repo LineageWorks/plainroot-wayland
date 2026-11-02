@@ -2,6 +2,24 @@
 
 #include <cstring>
 
+namespace {
+
+void imported_parent_destroyed(void *data, zxdg_imported_v2 *imported) {
+  auto *window = static_cast<plainroot_wayland_window *>(data);
+  if (window == nullptr || window->imported_parent != imported) return;
+  zxdg_imported_v2_destroy(imported);
+  window->imported_parent = nullptr;
+}
+
+const zxdg_imported_v2_listener &imported_parent_listener() {
+  static const zxdg_imported_v2_listener listener = {
+      imported_parent_destroyed,
+  };
+  return listener;
+}
+
+}  // namespace
+
 extern "C" {
 
 int plainroot_wayland_window_create(
@@ -24,9 +42,37 @@ int plainroot_wayland_window_create(
               "window options have an unsupported structure size");
     return 0;
   }
+  constexpr size_t size_limits_size =
+      offsetof(plainroot_wayland_window_options_v1, maximum_height) +
+      sizeof(uint32_t);
+  constexpr size_t parent_handle_size =
+      offsetof(plainroot_wayland_window_options_v1, parent_window_handle) +
+      sizeof(const char *);
+  constexpr size_t modal_size =
+      offsetof(plainroot_wayland_window_options_v1, modal) +
+      sizeof(uint32_t);
   const bool has_size_limits =
-      options != nullptr && options->struct_size >=
-                                sizeof(plainroot_wayland_window_options_v1);
+      options != nullptr && options->struct_size >= size_limits_size;
+  const bool has_parent_handle =
+      options != nullptr && options->struct_size >= parent_handle_size;
+  const bool has_modal = options != nullptr && options->struct_size >= modal_size;
+  if (options != nullptr && has_modal && options->modal > 1U) {
+    set_error(error_buffer, error_buffer_size,
+              "window modal hint must be zero or one");
+    return 0;
+  }
+  if (options != nullptr && has_parent_handle &&
+      options->parent_window_handle != nullptr) {
+    size_t handle_length = 0;
+    while (handle_length <= 4096U &&
+           options->parent_window_handle[handle_length] != '\0')
+      ++handle_length;
+    if (handle_length > 4096U) {
+      set_error(error_buffer, error_buffer_size,
+                "parent window handle exceeds the supported length");
+      return 0;
+    }
+  }
   if (options != nullptr &&
       (options->initial_width > static_cast<uint32_t>(INT32_MAX) ||
        options->initial_height > static_cast<uint32_t>(INT32_MAX) ||
@@ -111,6 +157,35 @@ int plainroot_wayland_window_create(
         }
       }
     }
+
+    if (has_parent_handle && options->parent_window_handle != nullptr &&
+        options->parent_window_handle[0] != '\0' &&
+        display->xdg_importer != nullptr) {
+      window->imported_parent = zxdg_importer_v2_import_toplevel(
+          display->xdg_importer, options->parent_window_handle);
+      if (window->imported_parent != nullptr &&
+          zxdg_imported_v2_add_listener(window->imported_parent,
+                                        &imported_parent_listener(),
+                                        window.get()) != 0) {
+        zxdg_imported_v2_destroy(window->imported_parent);
+        window->imported_parent = nullptr;
+      }
+      if (window->imported_parent != nullptr)
+        zxdg_imported_v2_set_parent_of(window->imported_parent,
+                                       window->surface);
+    }
+#ifdef PLAINROOT_WAYLAND_HAS_XDG_DIALOG
+    if (has_modal && options->modal != 0 &&
+        window->imported_parent != nullptr &&
+        display->xdg_dialog_manager != nullptr) {
+      window->dialog = xdg_wm_dialog_v1_get_xdg_dialog(
+          display->xdg_dialog_manager, window->toplevel);
+      if (window->dialog != nullptr)
+        xdg_dialog_v1_set_modal(window->dialog);
+    }
+#else
+    (void)has_modal;
+#endif
 
     xdg_toplevel_set_title(window->toplevel, window->title.c_str());
     xdg_toplevel_set_app_id(window->toplevel, window->app_id.c_str());

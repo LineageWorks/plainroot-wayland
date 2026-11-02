@@ -12,6 +12,8 @@ project(
   ],
 )
 
+fs = import('fs')
+
 wayland_dep = dependency('wayland-client', version: '>= 1.22')
 wayland_cursor_dep = dependency('wayland-cursor', version: '>= 1.22')
 xkbcommon_dep = dependency('xkbcommon', version: '>= 1.0')
@@ -52,6 +54,35 @@ xdg_foreign_code = custom_target(
   command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
 )
 
+wayland_protocol_sources = [
+  xdg_shell_header,
+  xdg_shell_code,
+  xdg_foreign_header,
+  xdg_foreign_code,
+]
+wayland_cpp_args = ['-DPLAINROOT_WAYLAND_BUILD', '-fvisibility-inlines-hidden']
+xdg_dialog_xml_path = join_paths(
+  wayland_protocols_dep.get_variable('pkgdatadir'),
+  'staging/xdg-dialog/xdg-dialog-v1.xml',
+)
+if fs.exists(xdg_dialog_xml_path)
+  xdg_dialog_xml = files(xdg_dialog_xml_path)
+  xdg_dialog_header = custom_target(
+    'xdg-dialog-client-header',
+    input: xdg_dialog_xml,
+    output: 'xdg-dialog-client-protocol.h',
+    command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+  )
+  xdg_dialog_code = custom_target(
+    'xdg-dialog-private-code',
+    input: xdg_dialog_xml,
+    output: 'xdg-dialog-protocol.c',
+    command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
+  )
+  wayland_protocol_sources += [xdg_dialog_header, xdg_dialog_code]
+  wayland_cpp_args += ['-DPLAINROOT_WAYLAND_HAS_XDG_DIALOG']
+endif
+
 layer_shell_xml = files('protocols/wlr-layer-shell-unstable-v1.xml')
 layer_shell_header = custom_target(
   'wlr-layer-shell-client-header',
@@ -79,16 +110,13 @@ wayland_library = library(
     'src/window.cpp',
     'src/window_events.cpp',
     'src/layer_surface.cpp',
-    xdg_shell_header,
-    xdg_shell_code,
-    xdg_foreign_header,
-    xdg_foreign_code,
+    wayland_protocol_sources,
     layer_shell_header,
     layer_shell_code,
   ],
   dependencies: [wayland_dep, wayland_cursor_dep, xkbcommon_dep],
   include_directories: include_directories('include', '.'),
-  cpp_args: ['-DPLAINROOT_WAYLAND_BUILD', '-fvisibility-inlines-hidden'],
+  cpp_args: wayland_cpp_args,
   c_args: ['-fvisibility=hidden'],
   version: meson.project_version(),
   soversion: '0',

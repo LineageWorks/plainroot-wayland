@@ -58,6 +58,16 @@ void destroy_window(plainroot_wayland_window *window) noexcept {
     zxdg_exported_v2_destroy(window->exported);
     window->exported = nullptr;
   }
+#ifdef PLAINROOT_WAYLAND_HAS_XDG_DIALOG
+  if (window->dialog != nullptr) {
+    xdg_dialog_v1_destroy(window->dialog);
+    window->dialog = nullptr;
+  }
+#endif
+  if (window->imported_parent != nullptr) {
+    zxdg_imported_v2_destroy(window->imported_parent);
+    window->imported_parent = nullptr;
+  }
   if (window->toplevel != nullptr) {
     xdg_toplevel_destroy(window->toplevel);
     window->toplevel = nullptr;
