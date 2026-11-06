@@ -67,9 +67,10 @@ typedef struct plainroot_wayland_window_options_v1 {
    * the compositor supports xdg-foreign v2, this window is parented to it.
    * Older callers may omit this appended field. */
   const char *parent_window_handle;
-  /* Optional modal hint for a parented dialog. Requires the optional
-   * xdg-dialog-v1 protocol; it does not guarantee that parent input is
-   * filtered, since that remains the client's responsibility. */
+  /* Optional modal hint for a parented dialog. When both modal and a parent
+   * handle are supplied, creation fails if the parent cannot be imported or
+   * xdg-dialog-v1 is unavailable. The protocol still leaves parent input
+   * filtering to compositor policy. */
   uint32_t modal;
 } plainroot_wayland_window_options_v1;
 

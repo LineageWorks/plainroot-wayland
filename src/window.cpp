@@ -65,6 +65,10 @@ int plainroot_wayland_window_create(
   const bool has_parent_handle =
       options != nullptr && options->struct_size >= parent_handle_size;
   const bool has_modal = options != nullptr && options->struct_size >= modal_size;
+  const bool modal_requested =
+      has_modal && options->modal != 0 && has_parent_handle &&
+      options->parent_window_handle != nullptr &&
+      options->parent_window_handle[0] != '\0';
   if (options != nullptr && has_modal && options->modal > 1U) {
     set_error(error_buffer, error_buffer_size,
               "window modal hint must be zero or one");
@@ -183,17 +187,37 @@ int plainroot_wayland_window_create(
         zxdg_imported_v2_set_parent_of(window->imported_parent,
                                        window->surface);
     }
+    if (modal_requested && window->imported_parent == nullptr) {
+      set_error(error_buffer, error_buffer_size,
+                "unable to import the requested modal parent window");
+      destroy_window(window.get());
+      return 0;
+    }
 #ifdef PLAINROOT_WAYLAND_HAS_XDG_DIALOG
-    if (has_modal && options->modal != 0 &&
-        window->imported_parent != nullptr &&
-        display->xdg_dialog_manager != nullptr) {
+    if (modal_requested && display->xdg_dialog_manager == nullptr) {
+      set_error(error_buffer, error_buffer_size,
+                "the compositor does not expose modal dialog support");
+      destroy_window(window.get());
+      return 0;
+    }
+    if (modal_requested) {
       window->dialog = xdg_wm_dialog_v1_get_xdg_dialog(
           display->xdg_dialog_manager, window->toplevel);
-      if (window->dialog != nullptr)
-        xdg_dialog_v1_set_modal(window->dialog);
+      if (window->dialog == nullptr) {
+        set_error(error_buffer, error_buffer_size,
+                  "unable to create the compositor modal dialog handle");
+        destroy_window(window.get());
+        return 0;
+      }
+      xdg_dialog_v1_set_modal(window->dialog);
     }
 #else
-    (void)has_modal;
+    if (modal_requested) {
+      set_error(error_buffer, error_buffer_size,
+                "this build does not include modal dialog protocol support");
+      destroy_window(window.get());
+      return 0;
+    }
 #endif
 
     xdg_toplevel_set_title(window->toplevel, window->title.c_str());

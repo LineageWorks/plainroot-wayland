@@ -37,10 +37,12 @@ these limits while choosing the configured size.
 Newer window options can also import an `xdg-foreign` v2 parent handle to make
 a toplevel transient for a window owned by another client. When the installed
 Wayland protocols and compositor expose the testing `xdg-dialog-v1` interface,
-the caller may request a modal presentation hint. Both protocols are optional;
-window creation still succeeds without them. The modal request is only a hint:
-the protocol leaves parent event filtering to clients and compositor policy may
-vary. Destroyed imported handles are consumed and released safely.
+the caller may request a modal presentation hint. For a modal request with a
+parent handle, window creation fails if the handle cannot be imported or modal
+support is unavailable; it no longer silently opens an unparented window. The
+modal request is still only a hint: parent event filtering depends on compositor
+policy, so callers must not assume every compositor blocks parent input.
+Destroyed imported handles are consumed and released safely.
 The affected toplevel also receives the regular window-close-request event, so
 transient consumers can cancel their work through the ordinary close lifecycle.
 
