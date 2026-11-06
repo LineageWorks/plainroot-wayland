@@ -1,6 +1,8 @@
 #include "internal.hpp"
 
+#include <cerrno>
 #include <cstring>
+#include <poll.h>
 
 namespace {
 
@@ -239,6 +241,22 @@ void plainroot_wayland_window_destroy(plainroot_wayland_window *window) {
   if (found == display->windows.end()) return;
   plainroot::wayland::internal::destroy_window(found->second.get());
   display->windows.erase(found);
+
+  // Persistent Wayland clients (including portal backends) may keep their
+  // display connection open after destroying the last toplevel. Flush now so
+  // the compositor receives the xdg_toplevel/xdg_surface destroy requests even
+  // when the client has no remaining windows to drive another event dispatch.
+  if (wl_display_flush(display->connection) < 0 && errno == EAGAIN) {
+    pollfd writable{};
+    writable.fd = wl_display_get_fd(display->connection);
+    writable.events = POLLOUT;
+    int ready = 0;
+    do {
+      ready = poll(&writable, 1, 100);
+    } while (ready < 0 && errno == EINTR);
+    if (ready > 0 && (writable.revents & POLLOUT) != 0)
+      (void)wl_display_flush(display->connection);
+  }
 }
 
 int plainroot_wayland_window_get_state(
