@@ -73,6 +73,14 @@ meson setup build-probe --prefix=/usr/local -Dbuild_probe=true
 meson compile -C build-probe
 ```
 
+This also builds `plainroot-wayland-parent-lifecycle-probe`. Run it from an
+active Hyprland session to verify the imported-parent lifecycle: the probe
+creates and maps a parent and a modal child on separate Wayland connections,
+destroys its parent, and checks that the child receives
+`PLAINROOT_WAYLAND_EVENT_WINDOW_CLOSE_REQUESTED`. It destroys its own test
+windows before exiting. A missing `xdg-foreign` or `xdg-dialog-v1` capability
+is reported as a failure.
+
 The public header is `<plainroot/wayland/wayland.h>`. Meson/pkg-config consumers
 depend on `plainroot-wayland >= 0.5.1`.
 

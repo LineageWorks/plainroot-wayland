@@ -154,4 +154,12 @@ if get_option('build_probe')
     include_directories: include_directories('include'),
     install: false,
   )
+  executable(
+    'plainroot-wayland-parent-lifecycle-probe',
+    'examples/parent_lifecycle_probe.cpp',
+    link_with: wayland_library,
+    include_directories: include_directories('include'),
+    dependencies: [wayland_dep],
+    install: false,
+  )
 endif
