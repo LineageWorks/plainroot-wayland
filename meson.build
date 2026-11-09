@@ -55,11 +55,30 @@ xdg_foreign_code = custom_target(
   command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
 )
 
+presentation_time_xml = files(
+  wayland_protocols_dep.get_variable('pkgdatadir') /
+  'stable/presentation-time/presentation-time.xml',
+)
+presentation_time_header = custom_target(
+  'presentation-time-client-header',
+  input: presentation_time_xml,
+  output: 'presentation-time-client-protocol.h',
+  command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+)
+presentation_time_code = custom_target(
+  'presentation-time-private-code',
+  input: presentation_time_xml,
+  output: 'presentation-time-protocol.c',
+  command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
+)
+
 wayland_protocol_sources = [
   xdg_shell_header,
   xdg_shell_code,
   xdg_foreign_header,
   xdg_foreign_code,
+  presentation_time_header,
+  presentation_time_code,
 ]
 wayland_cpp_args = ['-DPLAINROOT_WAYLAND_BUILD', '-fvisibility-inlines-hidden']
 xdg_dialog_xml_path = join_paths(

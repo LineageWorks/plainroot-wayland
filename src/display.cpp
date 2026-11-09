@@ -40,6 +40,10 @@ void destroy_display(plainroot_wayland_display *display) noexcept {
     display->layer_shell = nullptr;
   }
   if (display->wm_base != nullptr) xdg_wm_base_destroy(display->wm_base);
+  if (display->presentation != nullptr) {
+    wp_presentation_destroy(display->presentation);
+    display->presentation = nullptr;
+  }
   if (display->xdg_exporter != nullptr)
     zxdg_exporter_v2_destroy(display->xdg_exporter);
   if (display->xdg_importer != nullptr)

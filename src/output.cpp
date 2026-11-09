@@ -65,6 +65,22 @@ void registry_global(void *data, wl_registry *registry, uint32_t name,
       xdg_wm_base_add_listener(display->wm_base, &wm_listener, display);
     return;
   }
+  if (std::strcmp(interface, wp_presentation_interface.name) == 0 &&
+      display->presentation == nullptr) {
+    display->presentation_global_name = name;
+    display->presentation_global_available = true;
+    display->presentation = static_cast<struct wp_presentation *>(
+        wl_registry_bind(
+        registry, name, &wp_presentation_interface,
+        std::min(version,
+                 static_cast<uint32_t>(wp_presentation_interface.version))));
+    if (display->presentation != nullptr)
+      wp_presentation_add_listener(display->presentation,
+                                   &presentation_protocol_listener(), display);
+    else
+      display->presentation_global_available = false;
+    return;
+  }
   if (std::strcmp(interface, zxdg_exporter_v2_interface.name) == 0 &&
       display->xdg_exporter == nullptr) {
     display->xdg_exporter = static_cast<zxdg_exporter_v2 *>(wl_registry_bind(
@@ -175,6 +191,9 @@ void registry_global_remove(void *data, wl_registry *, uint32_t name) {
     display->seat = nullptr;
     display->seat_global_name = 0;
   }
+  if (display->presentation != nullptr &&
+      display->presentation_global_name == name)
+    display->presentation_global_available = false;
 }
 
 void remove_output(plainroot_wayland_display *display, uint32_t global_name) {

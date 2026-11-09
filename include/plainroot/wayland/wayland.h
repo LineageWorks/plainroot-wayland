@@ -202,6 +202,30 @@ typedef struct plainroot_wayland_event_v1 {
   float delta_y;
 } plainroot_wayland_event_v1;
 
+enum plainroot_wayland_presentation_outcome_v1 {
+  PLAINROOT_WAYLAND_PRESENTATION_PRESENTED = 1,
+  PLAINROOT_WAYLAND_PRESENTATION_DISCARDED = 2,
+};
+
+/* Actual compositor presentation feedback for one surface commit. The clock
+ * identifier is a POSIX clockid_t value when available; timestamps are in
+ * that clock domain. A discarded frame has outcome DISCARDED and zero timing
+ * fields. */
+typedef struct plainroot_wayland_presentation_feedback_v1 {
+  uint32_t struct_size;
+  uint32_t outcome;
+  uint64_t window_id;
+  uint64_t frame_sequence;
+  uint32_t clock_id;
+  uint32_t seconds_high;
+  uint32_t seconds_low;
+  uint32_t nanoseconds;
+  uint32_t refresh_nanoseconds;
+  uint32_t sequence_high;
+  uint32_t sequence_low;
+  uint32_t flags;
+} plainroot_wayland_presentation_feedback_v1;
+
 typedef struct plainroot_wayland_window_state_v1 {
   uint32_t struct_size;
   uint32_t flags;
@@ -255,6 +279,17 @@ PLAINROOT_WAYLAND_API int plainroot_wayland_display_dispatch_with_fds_v1(
  * events store rate/delay in width/height. */
 PLAINROOT_WAYLAND_API int plainroot_wayland_display_next_event(
     plainroot_wayland_display *display, plainroot_wayland_event_v1 *event);
+/* Presentation feedback is optional. The query becomes true after the
+ * compositor advertises wp_presentation and supplies its clock identifier.
+ * next_presentation_feedback returns one queued presented/discarded result,
+ * or zero when none is queued. */
+PLAINROOT_WAYLAND_API int
+plainroot_wayland_display_has_presentation_feedback_v1(
+    const plainroot_wayland_display *display);
+PLAINROOT_WAYLAND_API int
+plainroot_wayland_display_next_presentation_feedback_v1(
+    plainroot_wayland_display *display,
+    plainroot_wayland_presentation_feedback_v1 *feedback);
 PLAINROOT_WAYLAND_API size_t plainroot_wayland_display_output_count(
     const plainroot_wayland_display *display);
 PLAINROOT_WAYLAND_API int plainroot_wayland_display_get_output(

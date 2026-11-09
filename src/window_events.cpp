@@ -36,6 +36,22 @@ const wl_callback_listener &frame_protocol_listener() {
   return listener;
 }
 
+const struct wp_presentation_listener &presentation_protocol_listener() {
+  static const struct wp_presentation_listener listener = {
+      presentation_clock_id};
+  return listener;
+}
+
+const struct wp_presentation_feedback_listener &
+presentation_feedback_protocol_listener() {
+  static const struct wp_presentation_feedback_listener listener = {
+      presentation_feedback_sync_output,
+      presentation_feedback_presented,
+      presentation_feedback_discarded,
+  };
+  return listener;
+}
+
 void destroy_window(plainroot_wayland_window *window) noexcept {
   if (window == nullptr) return;
   auto *display = window->display;
@@ -76,6 +92,11 @@ void destroy_window(plainroot_wayland_window *window) noexcept {
     wl_callback_destroy(window->frame_callback);
     window->frame_callback = nullptr;
   }
+  for (const auto &[feedback, sequence] : window->presentation_feedbacks) {
+    (void)sequence;
+    wp_presentation_feedback_destroy(feedback);
+  }
+  window->presentation_feedbacks.clear();
   if (window->xdg != nullptr) {
     xdg_surface_destroy(window->xdg);
     window->xdg = nullptr;
@@ -188,6 +209,79 @@ void surface_frame_done(void *data, wl_callback *callback, uint32_t) {
   wl_callback_destroy(callback);
   enqueue(window->display,
           make_event(PLAINROOT_WAYLAND_EVENT_WINDOW_FRAME_READY, window->id));
+}
+
+void presentation_clock_id(void *data, struct wp_presentation *,
+                           uint32_t clock_id) {
+  auto *display = static_cast<plainroot_wayland_display *>(data);
+  if (display == nullptr) return;
+  display->presentation_clock_id = clock_id;
+  display->presentation_clock_id_valid = true;
+}
+
+void presentation_feedback_sync_output(
+    void *, struct wp_presentation_feedback *, struct wl_output *) {}
+
+void presentation_feedback_presented(
+    void *data, struct wp_presentation_feedback *feedback,
+    uint32_t seconds_high,
+    uint32_t seconds_low, uint32_t nanoseconds,
+    uint32_t refresh_nanoseconds, uint32_t sequence_high,
+    uint32_t sequence_low, uint32_t flags) {
+  auto *window = static_cast<plainroot_wayland_window *>(data);
+  if (window == nullptr || window->display == nullptr || feedback == nullptr)
+    return;
+  const auto it = window->presentation_feedbacks.find(feedback);
+  if (it == window->presentation_feedbacks.end()) {
+    wp_presentation_feedback_destroy(feedback);
+    return;
+  }
+
+  plainroot_wayland_presentation_feedback_v1 event{};
+  event.struct_size = sizeof(event);
+  event.outcome = PLAINROOT_WAYLAND_PRESENTATION_PRESENTED;
+  event.window_id = window->id;
+  event.frame_sequence = it->second;
+  event.clock_id = window->display->presentation_clock_id;
+  event.seconds_high = seconds_high;
+  event.seconds_low = seconds_low;
+  event.nanoseconds = nanoseconds;
+  event.refresh_nanoseconds = refresh_nanoseconds;
+  event.sequence_high = sequence_high;
+  event.sequence_low = sequence_low;
+  event.flags = flags;
+  window->presentation_feedbacks.erase(it);
+  wp_presentation_feedback_destroy(feedback);
+  try {
+    window->display->presentation_feedback_events.push_back(event);
+  } catch (...) {
+    window->display->event_allocation_failed = true;
+  }
+}
+
+void presentation_feedback_discarded(
+    void *data, struct wp_presentation_feedback *feedback) {
+  auto *window = static_cast<plainroot_wayland_window *>(data);
+  if (window == nullptr || window->display == nullptr || feedback == nullptr)
+    return;
+  const auto it = window->presentation_feedbacks.find(feedback);
+  if (it == window->presentation_feedbacks.end()) {
+    wp_presentation_feedback_destroy(feedback);
+    return;
+  }
+
+  plainroot_wayland_presentation_feedback_v1 event{};
+  event.struct_size = sizeof(event);
+  event.outcome = PLAINROOT_WAYLAND_PRESENTATION_DISCARDED;
+  event.window_id = window->id;
+  event.frame_sequence = it->second;
+  window->presentation_feedbacks.erase(it);
+  wp_presentation_feedback_destroy(feedback);
+  try {
+    window->display->presentation_feedback_events.push_back(event);
+  } catch (...) {
+    window->display->event_allocation_failed = true;
+  }
 }
 
 void update_window_scale(plainroot_wayland_window *window) {

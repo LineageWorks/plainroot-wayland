@@ -6,6 +6,7 @@
 #include "xdg-shell-client-protocol.h"
 #include "xdg-foreign-client-protocol.h"
 #include "wlr-layer-shell-client-protocol.h"
+#include "presentation-time-client-protocol.h"
 #ifdef PLAINROOT_WAYLAND_HAS_XDG_DIALOG
 #include "xdg-dialog-client-protocol.h"
 #endif
@@ -49,6 +50,8 @@ struct plainroot_wayland_window {
   uint64_t id = 0;
   wl_surface *surface = nullptr;
   wl_callback *frame_callback = nullptr;
+  std::unordered_map<struct wp_presentation_feedback *, uint64_t>
+      presentation_feedbacks;
   xdg_surface *xdg = nullptr;
   xdg_toplevel *toplevel = nullptr;
   zxdg_exported_v2 *exported = nullptr;
@@ -66,6 +69,7 @@ struct plainroot_wayland_window {
   float scale = 1.0F;
   int32_t preferred_scale = 0;
   uint64_t generation = 1;
+  uint64_t next_frame_sequence = 0;
   bool configured = false;
   bool close_requested = false;
   bool keyboard_focused = false;
@@ -96,6 +100,11 @@ struct plainroot_wayland_display {
   wl_cursor_theme *cursor_theme = nullptr;
   wl_surface *cursor_surface = nullptr;
   xdg_wm_base *wm_base = nullptr;
+  struct wp_presentation *presentation = nullptr;
+  uint32_t presentation_global_name = 0;
+  uint32_t presentation_clock_id = 0;
+  bool presentation_clock_id_valid = false;
+  bool presentation_global_available = false;
   zxdg_exporter_v2 *xdg_exporter = nullptr;
   zxdg_importer_v2 *xdg_importer = nullptr;
 #ifdef PLAINROOT_WAYLAND_HAS_XDG_DIALOG
@@ -129,6 +138,8 @@ struct plainroot_wayland_display {
   std::string received_clipboard_text;
   uint32_t last_input_serial = 0;
   std::deque<plainroot_wayland_event_v1> events;
+  std::deque<plainroot_wayland_presentation_feedback_v1>
+      presentation_feedback_events;
   plainroot_wayland_window *keyboard_window = nullptr;
   plainroot_wayland_window *pointer_window = nullptr;
   double pointer_x = 0.0;
@@ -191,7 +202,23 @@ void surface_preferred_transform(void *data, wl_surface *surface,
                                  uint32_t transform);
 void surface_frame_done(void *data, wl_callback *callback,
                         uint32_t callback_data);
+void presentation_clock_id(void *data, struct wp_presentation *presentation,
+                           uint32_t clock_id);
+void presentation_feedback_sync_output(
+    void *data, struct wp_presentation_feedback *feedback,
+    struct wl_output *output);
+void presentation_feedback_presented(
+    void *data, struct wp_presentation_feedback *feedback,
+    uint32_t seconds_high,
+    uint32_t seconds_low, uint32_t nanoseconds,
+    uint32_t refresh_nanoseconds, uint32_t sequence_high,
+    uint32_t sequence_low, uint32_t flags);
+void presentation_feedback_discarded(
+    void *data, struct wp_presentation_feedback *feedback);
 const wl_callback_listener &frame_protocol_listener();
+const struct wp_presentation_listener &presentation_protocol_listener();
+const struct wp_presentation_feedback_listener &
+presentation_feedback_protocol_listener();
 const zwlr_layer_surface_v1_listener &layer_surface_protocol_listener();
 void layer_surface_configure(void *data, zwlr_layer_surface_v1 *surface,
                              uint32_t serial, uint32_t width,

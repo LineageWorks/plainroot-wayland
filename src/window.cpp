@@ -371,6 +371,30 @@ int plainroot_wayland_window_request_frame(plainroot_wayland_window *window) {
     return 0;
   }
   window->frame_callback = callback;
+  if (++window->next_frame_sequence == 0)
+    ++window->next_frame_sequence;
+  auto *display = window->display;
+  if (display->presentation != nullptr &&
+      display->presentation_global_available) {
+    auto *feedback = wp_presentation_feedback(display->presentation,
+                                              window->surface);
+    if (feedback != nullptr &&
+        wp_presentation_feedback_add_listener(
+            feedback,
+            &plainroot::wayland::internal::
+                 presentation_feedback_protocol_listener(),
+            window) == 0) {
+      try {
+        window->presentation_feedbacks.emplace(
+            feedback, window->next_frame_sequence);
+      } catch (...) {
+        wp_presentation_feedback_destroy(feedback);
+        display->event_allocation_failed = true;
+      }
+    } else if (feedback != nullptr) {
+      wp_presentation_feedback_destroy(feedback);
+    }
+  }
   return 1;
 }
 

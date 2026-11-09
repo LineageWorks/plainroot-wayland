@@ -62,6 +62,28 @@ int plainroot_wayland_display_next_event(plainroot_wayland_display *display,
   return 1;
 }
 
+int plainroot_wayland_display_has_presentation_feedback_v1(
+    const plainroot_wayland_display *display) {
+  return plainroot::wayland::internal::owner_thread(display) &&
+         display->presentation != nullptr &&
+         display->presentation_global_available &&
+         display->presentation_clock_id_valid;
+}
+
+int plainroot_wayland_display_next_presentation_feedback_v1(
+    plainroot_wayland_display *display,
+    plainroot_wayland_presentation_feedback_v1 *feedback) {
+  if (display == nullptr || feedback == nullptr ||
+      feedback->struct_size <
+          sizeof(plainroot_wayland_presentation_feedback_v1) ||
+      !plainroot::wayland::internal::owner_thread(display) ||
+      display->presentation_feedback_events.empty())
+    return 0;
+  *feedback = display->presentation_feedback_events.front();
+  display->presentation_feedback_events.pop_front();
+  return 1;
+}
+
 size_t plainroot_wayland_display_output_count(
     const plainroot_wayland_display *display) {
   if (display == nullptr ||
