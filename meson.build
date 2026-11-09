@@ -1,7 +1,7 @@
 project(
   'plainroot-wayland',
   ['c', 'cpp'],
-  version: '0.5.3',
+  version: '0.6.0',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -18,6 +18,7 @@ wayland_dep = dependency('wayland-client', version: '>= 1.22')
 wayland_cursor_dep = dependency('wayland-cursor', version: '>= 1.22')
 xkbcommon_dep = dependency('xkbcommon', version: '>= 1.0')
 wayland_protocols_dep = dependency('wayland-protocols', version: '>= 1.31')
+threads_dep = dependency('threads')
 wayland_scanner = find_program('wayland-scanner')
 
 xdg_shell_xml = files(
@@ -114,7 +115,7 @@ wayland_library = library(
     layer_shell_header,
     layer_shell_code,
   ],
-  dependencies: [wayland_dep, wayland_cursor_dep, xkbcommon_dep],
+  dependencies: [wayland_dep, wayland_cursor_dep, xkbcommon_dep, threads_dep],
   include_directories: include_directories('include', '.'),
   cpp_args: wayland_cpp_args,
   c_args: ['-fvisibility=hidden'],

@@ -79,9 +79,13 @@ struct plainroot_wayland_window {
 };
 
 struct plainroot_wayland_clipboard_source {
+  ~plainroot_wayland_clipboard_source();
+
   plainroot_wayland_display *display = nullptr;
   wl_data_source *object = nullptr;
   std::string text;
+  int file_fd = -1;
+  uint64_t file_size = 0;
 };
 
 struct plainroot_wayland_display {

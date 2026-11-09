@@ -5,14 +5,52 @@
 #include <chrono>
 #include <cstring>
 #include <fcntl.h>
+#include <limits>
 #include <poll.h>
+#include <pthread.h>
+#include <signal.h>
 #include <string>
+#include <sys/stat.h>
+#include <time.h>
+#include <thread>
 #include <unistd.h>
 
 namespace plainroot::wayland::internal {
 namespace {
 
 constexpr size_t kMaximumClipboardBytes = 64u * 1024u * 1024u;
+
+class SigpipeBlock final {
+ public:
+  SigpipeBlock() {
+    active_ = sigemptyset(&blocked_) == 0 &&
+              sigaddset(&blocked_, SIGPIPE) == 0 &&
+              pthread_sigmask(SIG_BLOCK, &blocked_, &previous_) == 0;
+  }
+
+  ~SigpipeBlock() {
+    if (!active_) return;
+    if (broken_pipe_) {
+      const timespec no_wait{};
+      (void)sigtimedwait(&blocked_, nullptr, &no_wait);
+    }
+    (void)pthread_sigmask(SIG_SETMASK, &previous_, nullptr);
+  }
+
+  ssize_t write(int fd, const void *data, size_t size) {
+    const ssize_t result = ::write(fd, data, size);
+    if (result < 0 && errno == EPIPE) broken_pipe_ = true;
+    return result;
+  }
+
+  bool active() const { return active_; }
+
+ private:
+  sigset_t blocked_{};
+  sigset_t previous_{};
+  bool active_ = false;
+  bool broken_pipe_ = false;
+};
 
 void destroy_offer(plainroot_wayland_display *display, wl_data_offer *offer) {
   if (display == nullptr || offer == nullptr) return;
@@ -118,6 +156,71 @@ void source_send(void *data, wl_data_source *, const char *mime_type, int32_t fd
   }
   if (!supported_text_mime(mime_type)) {
     close(fd);
+    return;
+  }
+  if (source->file_fd >= 0) {
+    const int source_fd = fcntl(source->file_fd, F_DUPFD_CLOEXEC, 0);
+    if (source_fd < 0) {
+      close(fd);
+      return;
+    }
+    const uint64_t file_size = source->file_size;
+    try {
+      std::thread([source_fd, fd, file_size] {
+        SigpipeBlock sigpipe_block;
+        if (!sigpipe_block.active()) {
+          close(source_fd);
+          close(fd);
+          return;
+        }
+        char buffer[64 * 1024];
+        uint64_t offset = 0;
+        while (offset < file_size) {
+          const size_t requested = static_cast<size_t>(
+              std::min<uint64_t>(sizeof(buffer), file_size - offset));
+          const ssize_t read_count =
+              pread(source_fd, buffer, requested, static_cast<off_t>(offset));
+          if (read_count > 0) {
+            size_t written = 0;
+            while (written < static_cast<size_t>(read_count)) {
+              const ssize_t write_count = sigpipe_block.write(
+                  fd, buffer + written,
+                  static_cast<size_t>(read_count) - written);
+              if (write_count > 0) {
+                written += static_cast<size_t>(write_count);
+              } else if (write_count < 0 && errno == EINTR) {
+                continue;
+              } else if (write_count < 0 &&
+                         (errno == EAGAIN || errno == EWOULDBLOCK)) {
+                pollfd writable{fd, POLLOUT, 0};
+                int ready;
+                do {
+                  ready = poll(&writable, 1, -1);
+                } while (ready < 0 && errno == EINTR);
+                if (ready > 0 && (writable.revents & POLLOUT) != 0) continue;
+                close(source_fd);
+                close(fd);
+                return;
+              } else {
+                close(source_fd);
+                close(fd);
+                return;
+              }
+            }
+            offset += static_cast<uint64_t>(read_count);
+          } else if (read_count < 0 && errno == EINTR) {
+            continue;
+          } else {
+            break;
+          }
+        }
+        close(source_fd);
+        close(fd);
+      }).detach();
+    } catch (...) {
+      close(source_fd);
+      close(fd);
+    }
     return;
   }
   size_t offset = 0;
@@ -358,8 +461,10 @@ void update_data_device(plainroot_wayland_display *display) {
 void destroy_clipboard(plainroot_wayland_display *display) noexcept {
   if (display == nullptr) return;
   for (auto &[object, source] : display->clipboard_sources) {
+    (void)object;
     if (source != nullptr && source->object != nullptr)
       wl_data_source_destroy(source->object);
+    if (source != nullptr) source->object = nullptr;
   }
   display->clipboard_sources.clear();
   display->current_clipboard_source = nullptr;
@@ -374,6 +479,11 @@ void destroy_clipboard(plainroot_wayland_display *display) noexcept {
 }
 
 }  // namespace plainroot::wayland::internal
+
+plainroot_wayland_clipboard_source::~plainroot_wayland_clipboard_source() {
+  if (object != nullptr) wl_data_source_destroy(object);
+  if (file_fd >= 0) close(file_fd);
+}
 
 extern "C" int plainroot_wayland_display_set_clipboard_text_v1(
     plainroot_wayland_display *display, const char *utf8, size_t utf8_length,
@@ -404,7 +514,10 @@ extern "C" int plainroot_wayland_display_set_clipboard_text_v1(
     if (source->object == nullptr ||
         wl_data_source_add_listener(source->object, &data_source_listener(),
                                     source.get()) != 0) {
-      if (source->object != nullptr) wl_data_source_destroy(source->object);
+      if (source->object != nullptr) {
+        wl_data_source_destroy(source->object);
+        source->object = nullptr;
+      }
       set_error(error_buffer, error_buffer_size,
                 "unable to create a Wayland clipboard source");
       return 0;
@@ -428,6 +541,86 @@ extern "C" int plainroot_wayland_display_set_clipboard_text_v1(
   } catch (...) {
     set_error(error_buffer, error_buffer_size,
               "unable to allocate clipboard data");
+    return 0;
+  }
+}
+
+extern "C" int plainroot_wayland_display_set_clipboard_file_v1(
+    plainroot_wayland_display *display, int input_fd, uint64_t byte_length,
+    char *error_buffer, size_t error_buffer_size) {
+  using namespace plainroot::wayland::internal;
+  if (!owner_thread(display) || input_fd < 0 ||
+      byte_length >
+          static_cast<uint64_t>(std::numeric_limits<off_t>::max())) {
+    set_error(error_buffer, error_buffer_size,
+              "invalid clipboard file or display thread");
+    return 0;
+  }
+  if (display->data_device == nullptr || display->data_device_manager == nullptr) {
+    set_error(error_buffer, error_buffer_size,
+              "the compositor does not provide the Wayland clipboard");
+    return 0;
+  }
+  if (display->last_input_serial == 0) {
+    set_error(error_buffer, error_buffer_size,
+              "clipboard ownership requires a recent user input serial");
+    return 0;
+  }
+
+  struct stat info {};
+  if (fstat(input_fd, &info) < 0 || !S_ISREG(info.st_mode) ||
+      info.st_size < 0 || static_cast<uint64_t>(info.st_size) < byte_length) {
+    set_error(error_buffer, error_buffer_size,
+              "clipboard source must be a regular file containing the requested bytes");
+    return 0;
+  }
+  int duplicate = fcntl(input_fd, F_DUPFD_CLOEXEC, 0);
+  if (duplicate < 0) {
+    set_error(error_buffer, error_buffer_size,
+              std::string("unable to duplicate clipboard source: ") +
+                  std::strerror(errno));
+    return 0;
+  }
+
+  try {
+    auto source = std::make_unique<plainroot_wayland_clipboard_source>();
+    source->display = display;
+    source->file_fd = duplicate;
+    duplicate = -1;
+    source->file_size = byte_length;
+    source->object = wl_data_device_manager_create_data_source(
+        display->data_device_manager);
+    if (source->object == nullptr ||
+        wl_data_source_add_listener(source->object, &data_source_listener(),
+                                    source.get()) != 0) {
+      if (source->object != nullptr) {
+        wl_data_source_destroy(source->object);
+        source->object = nullptr;
+      }
+      set_error(error_buffer, error_buffer_size,
+                "unable to create a Wayland clipboard source");
+      return 0;
+    }
+    wl_data_source_offer(source->object, "text/plain;charset=utf-8");
+    wl_data_source_offer(source->object, "text/plain; charset=utf-8");
+    wl_data_source_offer(source->object, "text/plain");
+    wl_data_source_offer(source->object, "UTF8_STRING");
+    auto *object = source->object;
+    display->clipboard_sources.emplace(object, std::move(source));
+    display->current_clipboard_source = object;
+    wl_data_device_set_selection(display->data_device, object,
+                                 display->last_input_serial);
+    if (wl_display_flush(display->connection) < 0 && errno != EAGAIN) {
+      set_error(error_buffer, error_buffer_size,
+                std::string("unable to set clipboard selection: ") +
+                    std::strerror(errno));
+      return 0;
+    }
+    return 1;
+  } catch (...) {
+    if (duplicate >= 0) close(duplicate);
+    set_error(error_buffer, error_buffer_size,
+              "unable to allocate clipboard source");
     return 0;
   }
 }
@@ -465,8 +658,38 @@ extern "C" int plainroot_wayland_display_get_clipboard_text_v1(
       const auto source = display->clipboard_sources.find(
           display->current_clipboard_source);
       if (source != display->clipboard_sources.end()) {
-        *utf8 = source->second->text.c_str();
-        *utf8_length = source->second->text.size();
+        const auto &clipboard_source = *source->second;
+        if (clipboard_source.file_fd >= 0) {
+          if (clipboard_source.file_size > kMaximumClipboardBytes) {
+            set_error(error_buffer, error_buffer_size,
+                      "clipboard text exceeds the bounded text-read limit");
+            return 0;
+          }
+          display->received_clipboard_text.resize(
+              static_cast<size_t>(clipboard_source.file_size));
+          size_t offset = 0;
+          while (offset < display->received_clipboard_text.size()) {
+            const ssize_t count = pread(
+                clipboard_source.file_fd,
+                display->received_clipboard_text.data() + offset,
+                display->received_clipboard_text.size() - offset,
+                static_cast<off_t>(offset));
+            if (count > 0) {
+              offset += static_cast<size_t>(count);
+            } else if (count < 0 && errno == EINTR) {
+              continue;
+            } else {
+              set_error(error_buffer, error_buffer_size,
+                        "unable to read the clipboard source file");
+              return 0;
+            }
+          }
+          *utf8 = display->received_clipboard_text.c_str();
+          *utf8_length = display->received_clipboard_text.size();
+          return 1;
+        }
+        *utf8 = clipboard_source.text.c_str();
+        *utf8_length = clipboard_source.text.size();
         return 1;
       }
     }

@@ -276,6 +276,13 @@ PLAINROOT_WAYLAND_API int plainroot_wayland_display_get_clipboard_text_v1(
 PLAINROOT_WAYLAND_API int plainroot_wayland_display_set_clipboard_text_v1(
     plainroot_wayland_display *display, const char *utf8, size_t utf8_length,
     char *error_buffer, size_t error_buffer_size);
+/* Set text from a completed regular file without loading it into memory. The
+ * Wayland client duplicates input_fd; callers retain ownership and must keep
+ * the file contents unchanged while this source owns the selection. Call from
+ * the display's owner thread after user input. Transfers run on a worker. */
+PLAINROOT_WAYLAND_API int plainroot_wayland_display_set_clipboard_file_v1(
+    plainroot_wayland_display *display, int input_fd, uint64_t byte_length,
+    char *error_buffer, size_t error_buffer_size);
 
 PLAINROOT_WAYLAND_API int plainroot_wayland_window_create(
     plainroot_wayland_display *display,
