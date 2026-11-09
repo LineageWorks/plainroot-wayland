@@ -356,6 +356,12 @@ PLAINROOT_WAYLAND_API int plainroot_wayland_window_get_exported_handle_v1(
  * from inside the Wayland callback. Only one request may be outstanding. */
 PLAINROOT_WAYLAND_API int plainroot_wayland_window_request_frame(
     plainroot_wayland_window *window);
+/* Returns the sequence assigned to the most recent successful frame request,
+ * or zero before the first request. Use it to correlate later presentation
+ * feedback with work submitted after a known point. */
+PLAINROOT_WAYLAND_API uint64_t
+plainroot_wayland_window_last_frame_sequence_v1(
+    const plainroot_wayland_window *window);
 
 /* Borrowed integration handles for graphics backends such as Vulkan. They are
  * valid only while their owning display/window is alive and must not be

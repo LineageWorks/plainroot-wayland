@@ -398,6 +398,14 @@ int plainroot_wayland_window_request_frame(plainroot_wayland_window *window) {
   return 1;
 }
 
+uint64_t plainroot_wayland_window_last_frame_sequence_v1(
+    const plainroot_wayland_window *window) {
+  if (window == nullptr ||
+      !plainroot::wayland::internal::owner_thread(window->display))
+    return 0;
+  return window->next_frame_sequence;
+}
+
 void *plainroot_wayland_window_native_surface(plainroot_wayland_window *window) {
   if (window == nullptr ||
       !plainroot::wayland::internal::owner_thread(window->display))
