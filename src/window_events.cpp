@@ -250,6 +250,8 @@ void presentation_feedback_presented(
   event.sequence_high = sequence_high;
   event.sequence_low = sequence_low;
   event.flags = flags;
+  if (window->pending_presentation_feedback_sequence == it->second)
+    window->pending_presentation_feedback_sequence = 0;
   window->presentation_feedbacks.erase(it);
   wp_presentation_feedback_destroy(feedback);
   try {
@@ -275,6 +277,8 @@ void presentation_feedback_discarded(
   event.outcome = PLAINROOT_WAYLAND_PRESENTATION_DISCARDED;
   event.window_id = window->id;
   event.frame_sequence = it->second;
+  if (window->pending_presentation_feedback_sequence == it->second)
+    window->pending_presentation_feedback_sequence = 0;
   window->presentation_feedbacks.erase(it);
   wp_presentation_feedback_destroy(feedback);
   try {

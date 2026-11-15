@@ -356,9 +356,30 @@ PLAINROOT_WAYLAND_API int plainroot_wayland_window_get_exported_handle_v1(
  * from inside the Wayland callback. Only one request may be outstanding. */
 PLAINROOT_WAYLAND_API int plainroot_wayland_window_request_frame(
     plainroot_wayland_window *window);
-/* Returns the sequence assigned to the most recent successful frame request,
- * or zero before the first request. Use it to correlate later presentation
- * feedback with work submitted after a known point. */
+/* Request presentation feedback for the next surface commit without
+ * requesting another wl_surface.frame callback. This lets interactive clients
+ * submit a changed frame while an earlier pacing callback is still pending.
+ * If a prior feedback request has not yet been associated with a committed
+ * frame, the request is reused and its sequence is returned. After the
+ * renderer accepts a commit, call mark_frame_committed_v1 to allow a distinct
+ * request for the following commit. Returns one when feedback is queued or
+ * reused, and zero when the window, thread, or optional capability is
+ * unavailable. */
+PLAINROOT_WAYLAND_API int
+plainroot_wayland_window_request_presentation_feedback_v1(
+    plainroot_wayland_window *window, uint64_t *frame_sequence);
+/* Confirm that the renderer submitted the surface commit associated with a
+ * requested sequence. This releases the single pending-feedback slot so the
+ * next frame can request independent feedback. A sequence without feedback
+ * (for example when the optional protocol is unavailable) is accepted as a
+ * no-op. */
+PLAINROOT_WAYLAND_API int
+plainroot_wayland_window_mark_frame_committed_v1(
+    plainroot_wayland_window *window, uint64_t frame_sequence);
+/* Returns the sequence assigned to the most recent successful presentation
+ * feedback or frame request, or zero before the first request. Use it to
+ * correlate later presentation feedback with work submitted after a known
+ * point. */
 PLAINROOT_WAYLAND_API uint64_t
 plainroot_wayland_window_last_frame_sequence_v1(
     const plainroot_wayland_window *window);

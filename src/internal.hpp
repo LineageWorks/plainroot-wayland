@@ -70,6 +70,7 @@ struct plainroot_wayland_window {
   int32_t preferred_scale = 0;
   uint64_t generation = 1;
   uint64_t next_frame_sequence = 0;
+  uint64_t pending_presentation_feedback_sequence = 0;
   bool configured = false;
   bool close_requested = false;
   bool keyboard_focused = false;

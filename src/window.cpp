@@ -6,6 +6,40 @@
 
 namespace {
 
+uint64_t next_frame_sequence(const plainroot_wayland_window *window) {
+  uint64_t sequence = window->next_frame_sequence + 1;
+  if (sequence == 0) ++sequence;
+  return sequence;
+}
+
+bool queue_presentation_feedback(plainroot_wayland_window *window,
+                                 uint64_t sequence) {
+  auto *display = window->display;
+  if (display->presentation == nullptr ||
+      !display->presentation_global_available)
+    return false;
+  auto *feedback = wp_presentation_feedback(display->presentation,
+                                            window->surface);
+  if (feedback == nullptr ||
+      wp_presentation_feedback_add_listener(
+          feedback,
+          &plainroot::wayland::internal::
+               presentation_feedback_protocol_listener(),
+          window) != 0) {
+    if (feedback != nullptr) wp_presentation_feedback_destroy(feedback);
+    return false;
+  }
+  try {
+    window->presentation_feedbacks.emplace(feedback, sequence);
+  } catch (...) {
+    wp_presentation_feedback_destroy(feedback);
+    display->event_allocation_failed = true;
+    return false;
+  }
+  window->pending_presentation_feedback_sequence = sequence;
+  return true;
+}
+
 void imported_parent_destroyed(void *data, zxdg_imported_v2 *imported) {
   auto *window = static_cast<plainroot_wayland_window *>(data);
   if (window == nullptr || window->imported_parent != imported) return;
@@ -371,31 +405,45 @@ int plainroot_wayland_window_request_frame(plainroot_wayland_window *window) {
     return 0;
   }
   window->frame_callback = callback;
-  if (++window->next_frame_sequence == 0)
-    ++window->next_frame_sequence;
-  auto *display = window->display;
-  if (display->presentation != nullptr &&
-      display->presentation_global_available) {
-    auto *feedback = wp_presentation_feedback(display->presentation,
-                                              window->surface);
-    if (feedback != nullptr &&
-        wp_presentation_feedback_add_listener(
-            feedback,
-            &plainroot::wayland::internal::
-                 presentation_feedback_protocol_listener(),
-            window) == 0) {
-      try {
-        window->presentation_feedbacks.emplace(
-            feedback, window->next_frame_sequence);
-      } catch (...) {
-        wp_presentation_feedback_destroy(feedback);
-        display->event_allocation_failed = true;
-      }
-    } else if (feedback != nullptr) {
-      wp_presentation_feedback_destroy(feedback);
-    }
+  if (window->pending_presentation_feedback_sequence == 0) {
+    const uint64_t sequence = next_frame_sequence(window);
+    window->next_frame_sequence = sequence;
+    (void)queue_presentation_feedback(window, sequence);
   }
   return 1;
+}
+
+int plainroot_wayland_window_request_presentation_feedback_v1(
+    plainroot_wayland_window *window, uint64_t *frame_sequence) {
+  if (frame_sequence != nullptr) *frame_sequence = 0;
+  if (window == nullptr || window->surface == nullptr || frame_sequence == nullptr ||
+      !window->configured ||
+      !plainroot::wayland::internal::owner_thread(window->display))
+    return 0;
+  auto *display = window->display;
+  if (display->presentation == nullptr ||
+      !display->presentation_global_available)
+    return 0;
+  if (window->pending_presentation_feedback_sequence != 0) {
+    *frame_sequence = window->pending_presentation_feedback_sequence;
+    return 1;
+  }
+  const uint64_t sequence = next_frame_sequence(window);
+  if (!queue_presentation_feedback(window, sequence)) return 0;
+  window->next_frame_sequence = sequence;
+  *frame_sequence = sequence;
+  return 1;
+}
+
+int plainroot_wayland_window_mark_frame_committed_v1(
+    plainroot_wayland_window *window, uint64_t frame_sequence) {
+  if (window == nullptr || frame_sequence == 0 ||
+      !plainroot::wayland::internal::owner_thread(window->display) ||
+      frame_sequence > window->next_frame_sequence)
+    return 0;
+  if (window->pending_presentation_feedback_sequence == frame_sequence)
+    window->pending_presentation_feedback_sequence = 0;
+  return window->pending_presentation_feedback_sequence == 0;
 }
 
 uint64_t plainroot_wayland_window_last_frame_sequence_v1(
