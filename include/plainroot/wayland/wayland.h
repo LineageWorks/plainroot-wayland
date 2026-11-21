@@ -331,6 +331,12 @@ PLAINROOT_WAYLAND_API int plainroot_wayland_layer_surface_create_v1(
     const plainroot_wayland_layer_surface_options_v1 *options,
     plainroot_wayland_window **surface, char *error_buffer,
     size_t error_buffer_size);
+/* Update the logical size and top/right/bottom/left margins of a mapped layer
+ * surface in place. Dimensions must be positive. The compositor reports the
+ * accepted size with WINDOW_CONFIGURED. */
+PLAINROOT_WAYLAND_API int plainroot_wayland_layer_surface_set_bounds_v1(
+    plainroot_wayland_window *window, uint32_t width, uint32_t height,
+    const int32_t margins[4]);
 PLAINROOT_WAYLAND_API void plainroot_wayland_window_destroy(
     plainroot_wayland_window *window);
 PLAINROOT_WAYLAND_API int plainroot_wayland_window_get_state(

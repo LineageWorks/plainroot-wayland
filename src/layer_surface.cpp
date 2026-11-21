@@ -48,6 +48,20 @@ void layer_surface_closed(void *data, zwlr_layer_surface_v1 *) {
 
 } // namespace plainroot::wayland::internal
 
+extern "C" int plainroot_wayland_layer_surface_set_bounds_v1(
+    plainroot_wayland_window *window, uint32_t width, uint32_t height,
+    const int32_t margins[4]) {
+  if (window == nullptr || !plainroot::wayland::internal::owner_thread(window->display) ||
+      window->layer_surface == nullptr || window->close_requested || !window->configured ||
+      width == 0 || width > INT_MAX || height == 0 || height > INT_MAX || margins == nullptr ||
+      std::any_of(margins, margins + 4, [](int32_t margin) { return margin < 0; }))
+    return 0;
+  zwlr_layer_surface_v1_set_size(window->layer_surface, width, height);
+  zwlr_layer_surface_v1_set_margin(window->layer_surface, margins[0], margins[1], margins[2], margins[3]);
+  wl_surface_commit(window->surface);
+  return 1;
+}
+
 extern "C" int plainroot_wayland_layer_surface_create_v1(
     plainroot_wayland_display *display,
     const plainroot_wayland_layer_surface_options_v1 *options,
