@@ -62,6 +62,22 @@ extern "C" int plainroot_wayland_layer_surface_set_bounds_v1(
   return 1;
 }
 
+extern "C" int plainroot_wayland_layer_surface_set_keyboard_interactivity_v1(
+    plainroot_wayland_window *window, uint32_t interactivity) {
+  using namespace plainroot::wayland::internal;
+  if (window == nullptr || !owner_thread(window->display) ||
+      window->layer_surface == nullptr || window->close_requested ||
+      !window->configured || window->next_frame_sequence == 0 ||
+      interactivity > PLAINROOT_WAYLAND_LAYER_KEYBOARD_ON_DEMAND ||
+      (interactivity == PLAINROOT_WAYLAND_LAYER_KEYBOARD_ON_DEMAND &&
+       window->display->layer_shell_version < 4))
+    return 0;
+  zwlr_layer_surface_v1_set_keyboard_interactivity(window->layer_surface,
+                                                    interactivity);
+  wl_surface_commit(window->surface);
+  return 1;
+}
+
 extern "C" int plainroot_wayland_layer_surface_create_v1(
     plainroot_wayland_display *display,
     const plainroot_wayland_layer_surface_options_v1 *options,

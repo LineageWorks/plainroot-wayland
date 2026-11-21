@@ -368,6 +368,12 @@ PLAINROOT_WAYLAND_API int plainroot_wayland_layer_popup_reposition_v1(
 PLAINROOT_WAYLAND_API int plainroot_wayland_layer_surface_set_bounds_v1(
     plainroot_wayland_window *window, uint32_t width, uint32_t height,
     const int32_t margins[4]);
+/* Commit a keyboard-interactivity change on a mapped layer surface. This
+ * requests a compositor policy change. Keyboard focus events remain the
+ * source of truth for actual focus. Call on the display owner thread. */
+PLAINROOT_WAYLAND_API int
+plainroot_wayland_layer_surface_set_keyboard_interactivity_v1(
+    plainroot_wayland_window *window, uint32_t interactivity);
 PLAINROOT_WAYLAND_API void plainroot_wayland_window_destroy(
     plainroot_wayland_window *window);
 PLAINROOT_WAYLAND_API int plainroot_wayland_window_get_state(
