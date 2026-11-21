@@ -54,6 +54,13 @@ struct plainroot_wayland_window {
       presentation_feedbacks;
   xdg_surface *xdg = nullptr;
   xdg_toplevel *toplevel = nullptr;
+  xdg_popup *popup = nullptr;
+  uint64_t popup_parent_id = 0;
+  uint32_t popup_reposition_token = 0;
+  uint32_t pointer_press_serial = 0;
+  uint32_t pointer_press_code = 0;
+  uint32_t key_press_serial = 0;
+  uint32_t key_press_code = 0;
   zxdg_exported_v2 *exported = nullptr;
   zxdg_imported_v2 *imported_parent = nullptr;
 #ifdef PLAINROOT_WAYLAND_HAS_XDG_DIALOG
@@ -138,6 +145,9 @@ struct plainroot_wayland_display {
   wl_data_source *current_clipboard_source = nullptr;
   std::string received_clipboard_text;
   uint32_t last_input_serial = 0;
+  uint64_t popup_id = 0;
+  uint32_t delivered_input_serial = 0;
+  uint64_t delivered_input_window_id = 0;
   std::deque<plainroot_wayland_event_v1> events;
   std::deque<plainroot_wayland_presentation_feedback_v1>
       presentation_feedback_events;

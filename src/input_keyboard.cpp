@@ -111,8 +111,11 @@ void keyboard_key(void *data, wl_keyboard *, uint32_t serial, uint32_t time,
   auto *display = static_cast<plainroot_wayland_display *>(data);
   auto *window = display == nullptr ? nullptr : display->keyboard_window;
   if (display == nullptr || window == nullptr) return;
-  if (state == WL_KEYBOARD_KEY_STATE_PRESSED)
+  if (state == WL_KEYBOARD_KEY_STATE_PRESSED) {
     display->last_input_serial = serial;
+    window->key_press_serial = serial;
+    window->key_press_code = key;
+  }
   if (display->key_state != nullptr)
     xkb_state_update_key(display->key_state, key + 8,
                          state == WL_KEYBOARD_KEY_STATE_PRESSED
@@ -121,6 +124,10 @@ void keyboard_key(void *data, wl_keyboard *, uint32_t serial, uint32_t time,
   auto event = make_event(PLAINROOT_WAYLAND_EVENT_KEY, window->id);
   event.time_milliseconds = time;
   event.code = key;
+  if (window->key_press_code == key) {
+    event.input_serial = window->key_press_serial;
+    if (state != WL_KEYBOARD_KEY_STATE_PRESSED) window->key_press_serial = 0;
+  }
   event.keysym = display->key_state == nullptr
                      ? 0
                      : xkb_state_key_get_one_sym(display->key_state, key + 8);

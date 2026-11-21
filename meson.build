@@ -1,7 +1,7 @@
 project(
   'plainroot-wayland',
   ['c', 'cpp'],
-  version: '0.6.1',
+  version: '0.6.2',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -130,6 +130,7 @@ wayland_library = library(
     'src/window.cpp',
     'src/window_events.cpp',
     'src/layer_surface.cpp',
+    'src/layer_popup.cpp',
     wayland_protocol_sources,
     layer_shell_header,
     layer_shell_code,

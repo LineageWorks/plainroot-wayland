@@ -200,6 +200,9 @@ typedef struct plainroot_wayland_event_v1 {
   float y;
   float delta_x;
   float delta_y;
+  /* Keyboard and pointer press serial, also carried by its matching release.
+   * Zero when the event cannot authorize a popup grab. */
+  uint32_t input_serial;
 } plainroot_wayland_event_v1;
 
 enum plainroot_wayland_presentation_outcome_v1 {
@@ -331,6 +334,34 @@ PLAINROOT_WAYLAND_API int plainroot_wayland_layer_surface_create_v1(
     const plainroot_wayland_layer_surface_options_v1 *options,
     plainroot_wayland_window **surface, char *error_buffer,
     size_t error_buffer_size);
+/* One anchored xdg popup may be open per display. The anchor is a logical
+ * rectangle within the mapped parent layer surface. align_right aligns the
+ * popup's right edge to the anchor's right edge instead of aligning left
+ * edges. The compositor may flip, slide, or resize the popup to fit.
+ * A nonzero input_serial requests a grab and must come from an input event
+ * delivered to the parent. Zero creates an ungrabbed popup. */
+typedef struct plainroot_wayland_layer_popup_options_v1 {
+  uint32_t struct_size;
+  int32_t anchor_x;
+  int32_t anchor_y;
+  uint32_t anchor_width;
+  uint32_t anchor_height;
+  uint32_t width;
+  uint32_t height;
+  uint32_t align_right;
+  uint32_t input_serial;
+} plainroot_wayland_layer_popup_options_v1;
+
+PLAINROOT_WAYLAND_API int plainroot_wayland_layer_popup_create_v1(
+    plainroot_wayland_window *parent,
+    const plainroot_wayland_layer_popup_options_v1 *options,
+    plainroot_wayland_window **result, char *error_buffer,
+    size_t error_buffer_size);
+/* Reposition a mapped popup. Returns zero if the compositor lacks popup
+ * reposition support or if the parent or anchor is no longer valid. */
+PLAINROOT_WAYLAND_API int plainroot_wayland_layer_popup_reposition_v1(
+    plainroot_wayland_window *window,
+    const plainroot_wayland_layer_popup_options_v1 *options);
 /* Update the logical size and top/right/bottom/left margins of a mapped layer
  * surface in place. Dimensions must be positive. The compositor reports the
  * accepted size with WINDOW_CONFIGURED. */

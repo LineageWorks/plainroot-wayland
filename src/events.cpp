@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <cstddef>
 
 namespace plainroot::wayland::internal {
 
@@ -52,12 +53,19 @@ uint32_t plainroot_wayland_abi_version(void) {
 
 int plainroot_wayland_display_next_event(plainroot_wayland_display *display,
                                        plainroot_wayland_event_v1 *event) {
+  constexpr size_t legacy_size = offsetof(plainroot_wayland_event_v1, input_serial);
   if (display == nullptr || event == nullptr ||
-      event->struct_size < sizeof(plainroot_wayland_event_v1) ||
+      event->struct_size < legacy_size ||
       !plainroot::wayland::internal::owner_thread(display))
     return 0;
   if (display->events.empty()) return 0;
-  *event = display->events.front();
+  const auto &next = display->events.front();
+  const size_t size = event->struct_size >= sizeof(*event) ? sizeof(*event)
+                                                           : legacy_size;
+  display->delivered_input_serial = next.input_serial;
+  display->delivered_input_window_id = next.window_id;
+  std::memcpy(event, &next, size);
+  event->struct_size = static_cast<uint32_t>(size);
   display->events.pop_front();
   return 1;
 }

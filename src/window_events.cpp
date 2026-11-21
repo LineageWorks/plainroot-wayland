@@ -65,6 +65,24 @@ void destroy_window(plainroot_wayland_window *window) noexcept {
       window->pointer_entered = false;
     }
     if (window->surface != nullptr) display->surfaces.erase(window->surface);
+    if (display->popup_id == window->id) {
+      display->popup_id = 0;
+    } else if (display->popup_id != 0) {
+      const auto found = display->windows.find(display->popup_id);
+      if (found != display->windows.end() &&
+          found->second->popup_parent_id == window->id) {
+        auto *child = found->second.get();
+        if (!child->close_requested)
+          enqueue(display, make_event(PLAINROOT_WAYLAND_EVENT_WINDOW_CLOSE_REQUESTED,
+                                      child->id));
+        child->close_requested = true;
+        destroy_window(child);
+      }
+    }
+  }
+  if (window->popup != nullptr) {
+    xdg_popup_destroy(window->popup);
+    window->popup = nullptr;
   }
   if (window->layer_surface != nullptr) {
     zwlr_layer_surface_v1_destroy(window->layer_surface);

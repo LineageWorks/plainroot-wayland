@@ -178,11 +178,18 @@ void pointer_button(void *data, wl_pointer *, uint32_t serial, uint32_t time,
   auto *display = static_cast<plainroot_wayland_display *>(data);
   auto *window = display == nullptr ? nullptr : display->pointer_window;
   if (window == nullptr) return;
-  if (state == WL_POINTER_BUTTON_STATE_PRESSED)
+  if (state == WL_POINTER_BUTTON_STATE_PRESSED) {
     display->last_input_serial = serial;
+    window->pointer_press_serial = serial;
+    window->pointer_press_code = button;
+  }
   auto event = make_event(PLAINROOT_WAYLAND_EVENT_POINTER_BUTTON, window->id);
   event.time_milliseconds = time;
   event.code = button;
+  if (window->pointer_press_code == button) {
+    event.input_serial = window->pointer_press_serial;
+    if (state != WL_POINTER_BUTTON_STATE_PRESSED) window->pointer_press_serial = 0;
+  }
   event.flags = state == WL_POINTER_BUTTON_STATE_PRESSED
                     ? PLAINROOT_WAYLAND_EVENT_FLAG_PRESSED
                     : PLAINROOT_WAYLAND_EVENT_FLAG_RELEASED;
