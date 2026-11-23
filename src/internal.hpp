@@ -7,6 +7,7 @@
 #include "xdg-foreign-client-protocol.h"
 #include "wlr-layer-shell-client-protocol.h"
 #include "presentation-time-client-protocol.h"
+#include "xdg-activation-client-protocol.h"
 #ifdef PLAINROOT_WAYLAND_HAS_XDG_DIALOG
 #include "xdg-dialog-client-protocol.h"
 #endif
@@ -100,6 +101,18 @@ struct plainroot_wayland_clipboard_source {
   uint64_t file_size = 0;
 };
 
+struct plainroot_wayland_activation_request {
+  plainroot_wayland_display *display;
+  uint64_t id;
+  plainroot_wayland_activation_token_fn callback;
+  void *user_data;
+  xdg_activation_token_v1 *proxy = nullptr;
+
+  ~plainroot_wayland_activation_request() {
+    if (proxy != nullptr) xdg_activation_token_v1_destroy(proxy);
+  }
+};
+
 struct plainroot_wayland_display {
   wl_display *connection = nullptr;
   wl_registry *registry = nullptr;
@@ -108,6 +121,11 @@ struct plainroot_wayland_display {
   wl_cursor_theme *cursor_theme = nullptr;
   wl_surface *cursor_surface = nullptr;
   xdg_wm_base *wm_base = nullptr;
+  xdg_activation_v1 *activation = nullptr;
+  uint32_t activation_global_name = 0;
+  uint64_t next_activation_request = 1;
+  std::unordered_map<uint64_t, std::unique_ptr<plainroot_wayland_activation_request>>
+      activation_requests;
   struct wp_presentation *presentation = nullptr;
   uint32_t presentation_global_name = 0;
   uint32_t presentation_clock_id = 0;

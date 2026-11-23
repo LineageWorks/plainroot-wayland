@@ -437,6 +437,18 @@ PLAINROOT_WAYLAND_API void *plainroot_wayland_display_native_handle(
 PLAINROOT_WAYLAND_API void *plainroot_wayland_window_native_surface(
     plainroot_wayland_window *window);
 
+typedef void (*plainroot_wayland_activation_token_fn)(void *user_data, const char *token);
+
+/* Uses the client serial from the window's most recently delivered input.
+ * Returns zero when no request was made. The token is borrowed for the
+ * duration of the callback. Cancelling a pending ID suppresses the callback.
+ * Request and cancel on the display owner thread. */
+PLAINROOT_WAYLAND_API uint64_t plainroot_wayland_window_request_activation_token_v1(
+    plainroot_wayland_window *window, uint32_t input_serial,
+    plainroot_wayland_activation_token_fn callback, void *user_data);
+PLAINROOT_WAYLAND_API void plainroot_wayland_display_cancel_activation_token_v1(
+    plainroot_wayland_display *display, uint64_t request_id);
+
 #ifdef __cplusplus
 }
 #endif

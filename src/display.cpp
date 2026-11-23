@@ -14,6 +14,8 @@ namespace {
 
 void destroy_display(plainroot_wayland_display *display) noexcept {
   if (display == nullptr) return;
+  display->activation_requests.clear();
+  if (display->activation != nullptr) xdg_activation_v1_destroy(display->activation);
   for (auto &[id, window] : display->windows)
     destroy_window(window.get());
   display->windows.clear();

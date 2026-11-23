@@ -65,6 +65,13 @@ void registry_global(void *data, wl_registry *registry, uint32_t name,
       xdg_wm_base_add_listener(display->wm_base, &wm_listener, display);
     return;
   }
+  if (std::strcmp(interface, xdg_activation_v1_interface.name) == 0 &&
+      display->activation == nullptr) {
+    display->activation = static_cast<xdg_activation_v1 *>(
+        wl_registry_bind(registry, name, &xdg_activation_v1_interface, 1));
+    if (display->activation != nullptr) display->activation_global_name = name;
+    return;
+  }
   if (std::strcmp(interface, wp_presentation_interface.name) == 0 &&
       display->presentation == nullptr) {
     display->presentation_global_name = name;
@@ -194,6 +201,11 @@ void registry_global_remove(void *data, wl_registry *, uint32_t name) {
   if (display->presentation != nullptr &&
       display->presentation_global_name == name)
     display->presentation_global_available = false;
+  if (display->activation != nullptr && display->activation_global_name == name) {
+    xdg_activation_v1_destroy(display->activation);
+    display->activation = nullptr;
+    display->activation_global_name = 0;
+  }
 }
 
 void remove_output(plainroot_wayland_display *display, uint32_t global_name) {

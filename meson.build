@@ -1,7 +1,7 @@
 project(
   'plainroot-wayland',
   ['c', 'cpp'],
-  version: '0.6.3',
+  version: '0.6.4',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -72,6 +72,23 @@ presentation_time_code = custom_target(
   command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
 )
 
+activation_xml = files(
+  wayland_protocols_dep.get_variable('pkgdatadir') /
+  'staging/xdg-activation/xdg-activation-v1.xml',
+)
+activation_header = custom_target(
+  'xdg-activation-client-header',
+  input: activation_xml,
+  output: 'xdg-activation-client-protocol.h',
+  command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'],
+)
+activation_code = custom_target(
+  'xdg-activation-private-code',
+  input: activation_xml,
+  output: 'xdg-activation-protocol.c',
+  command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
+)
+
 wayland_protocol_sources = [
   xdg_shell_header,
   xdg_shell_code,
@@ -79,6 +96,8 @@ wayland_protocol_sources = [
   xdg_foreign_code,
   presentation_time_header,
   presentation_time_code,
+  activation_header,
+  activation_code,
 ]
 wayland_cpp_args = ['-DPLAINROOT_WAYLAND_BUILD', '-fvisibility-inlines-hidden']
 xdg_dialog_xml_path = join_paths(
@@ -120,6 +139,7 @@ layer_shell_code = custom_target(
 wayland_library = library(
   'plainroot-wayland',
   [
+    'src/activation.cpp',
     'src/display.cpp',
     'src/events.cpp',
     'src/input.cpp',
