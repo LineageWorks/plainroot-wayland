@@ -1,7 +1,7 @@
 project(
   'plainroot-wayland',
   ['c', 'cpp'],
-  version: '0.9.0',
+  version: '0.10.0',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -98,7 +98,18 @@ text_input_code = custom_target('text-input-private-code', input: text_input_xml
   output: 'text-input-protocol.c',
   command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
 
+gestures_xml = files(wayland_protocols_dep.get_variable('pkgdatadir') /
+  'unstable/pointer-gestures/pointer-gestures-unstable-v1.xml')
+gestures_header = custom_target('pointer-gestures-client-header', input: gestures_xml,
+  output: 'pointer-gestures-client-protocol.h',
+  command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'])
+gestures_code = custom_target('pointer-gestures-private-code', input: gestures_xml,
+  output: 'pointer-gestures-protocol.c',
+  command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
+
 wayland_protocol_sources = [
+  gestures_header,
+  gestures_code,
   text_input_header,
   text_input_code,
   xdg_shell_header,
@@ -157,6 +168,7 @@ wayland_library = library(
     'src/text_input.cpp',
     'src/input_keyboard.cpp',
     'src/input_pointer.cpp',
+    'src/pointer_gestures.cpp',
     'src/clipboard.cpp',
     'src/output.cpp',
     'src/window.cpp',
@@ -237,6 +249,17 @@ test('Wayland live keyboard repeat state', keyboard_repeat_test)
 
 server_dep = dependency('wayland-server', required: get_option('build_tests'))
 if server_dep.found()
+  gestures_server_header = custom_target('pointer-gestures-server-header', input: gestures_xml,
+    output: 'pointer-gestures-server-protocol.h',
+    command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'])
+  gestures_test = executable('plainroot-wayland-pointer-gestures-test',
+    ['tests/pointer_gestures.cpp', gestures_server_header, text_input_header, xdg_shell_header,
+     xdg_foreign_header, activation_header, presentation_time_header, layer_shell_header],
+    objects: wayland_library.extract_all_objects(recursive: true),
+    include_directories: include_directories('include', 'src', '.'),
+    dependencies: [wayland_dep, wayland_cursor_dep, xkbcommon_dep, threads_dep, server_dep],
+    cpp_args: wayland_cpp_args, build_by_default: get_option('build_tests'))
+  test('Wayland swipe and pinch protocol', gestures_test, timeout: 10)
   text_input_server_header = custom_target('text-input-server-header', input: text_input_xml,
     output: 'text-input-server-protocol.h',
     command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'])

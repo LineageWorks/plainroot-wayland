@@ -132,6 +132,9 @@ void pointer_enter(void *data, wl_pointer *pointer, uint32_t serial,
   if (display == nullptr) return;
   const auto found = display->surfaces.find(surface);
   auto *window = found == display->surfaces.end() ? nullptr : found->second;
+  if (display->active_gesture.window_id &&
+      (!window || display->active_gesture.window_id != window->id))
+    cancel_gesture(display);
   display->pointer_window = window;
   display->pointer_x = wl_fixed_to_double(x);
   display->pointer_y = wl_fixed_to_double(y);
@@ -152,6 +155,7 @@ void pointer_leave(void *data, wl_pointer *, uint32_t, wl_surface *surface) {
   auto *window = found == display->surfaces.end() ? display->pointer_window
                                                    : found->second;
   if (window != nullptr) {
+    if (display->active_gesture.window_id == window->id) cancel_gesture(display);
     window->pointer_entered = false;
     enqueue(display,
             make_event(PLAINROOT_WAYLAND_EVENT_POINTER_LEAVE, window->id));

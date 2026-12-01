@@ -11,6 +11,15 @@ void enqueue_focus(plainroot_wayland_display *display,
 
 }  // namespace
 
+void release_pointer(plainroot_wayland_display *display) {
+  if (!display->pointer) return;
+  if (wl_pointer_get_version(display->pointer) >= WL_POINTER_RELEASE_SINCE_VERSION)
+    wl_pointer_release(display->pointer);
+  else
+    wl_pointer_destroy(display->pointer);
+  display->pointer = nullptr;
+}
+
 void update_seat(plainroot_wayland_display *display, uint32_t capabilities) {
   if (display == nullptr || display->seat == nullptr) return;
   if ((capabilities & WL_SEAT_CAPABILITY_KEYBOARD) != 0 &&
@@ -44,19 +53,19 @@ void update_seat(plainroot_wayland_display *display, uint32_t capabilities) {
     if (display->pointer != nullptr &&
         wl_pointer_add_listener(display->pointer,
                                 &pointer_protocol_listener(), display) != 0) {
-      wl_pointer_destroy(display->pointer);
-      display->pointer = nullptr;
+      release_pointer(display);
     }
+    bind_gestures(display);
   } else if ((capabilities & WL_SEAT_CAPABILITY_POINTER) == 0 &&
              display->pointer != nullptr) {
+    release_gestures(display);
     if (display->pointer_window != nullptr) {
       display->pointer_window->pointer_entered = false;
       enqueue_focus(display, display->pointer_window,
                     PLAINROOT_WAYLAND_EVENT_POINTER_LEAVE);
       display->pointer_window = nullptr;
     }
-    wl_pointer_destroy(display->pointer);
-    display->pointer = nullptr;
+    release_pointer(display);
   }
   update_data_device(display);
 }

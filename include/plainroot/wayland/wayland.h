@@ -164,6 +164,8 @@ enum plainroot_wayland_event_type_v1 {
   PLAINROOT_WAYLAND_EVENT_TEXT_INPUT_ENTER = 19,
   PLAINROOT_WAYLAND_EVENT_TEXT_INPUT_LEAVE = 20,
   PLAINROOT_WAYLAND_EVENT_TEXT_INPUT_DONE = 21,
+  PLAINROOT_WAYLAND_EVENT_POINTER_SWIPE = 22,
+  PLAINROOT_WAYLAND_EVENT_POINTER_PINCH = 23,
 };
 
 enum plainroot_wayland_event_flags_v1 {
@@ -175,6 +177,13 @@ enum plainroot_wayland_event_flags_v1 {
   PLAINROOT_WAYLAND_EVENT_FLAG_REPEATABLE = 1u << 4,
   /* A compositor-generated repetition of an already-held key, also PRESSED. */
   PLAINROOT_WAYLAND_EVENT_FLAG_REPEATED = 1u << 5,
+};
+
+enum plainroot_wayland_gesture_phase_v1 {
+  PLAINROOT_WAYLAND_GESTURE_BEGIN = 1,
+  PLAINROOT_WAYLAND_GESTURE_UPDATE = 2,
+  PLAINROOT_WAYLAND_GESTURE_END = 3,
+  PLAINROOT_WAYLAND_GESTURE_CANCEL = 4,
 };
 
 enum plainroot_wayland_modifier_v1 {
@@ -210,6 +219,13 @@ typedef struct plainroot_wayland_event_v1 {
   /* Keyboard and pointer press serial, also carried by its matching release.
    * Zero when the event cannot authorize a popup grab. */
   uint32_t input_serial;
+  /* POINTER_SWIPE and POINTER_PINCH append these fields. delta_x/y give
+   * surface-local translation since the previous update. Pinch scale is
+   * relative to begin (1 initially) and rotation is clockwise degrees since
+   * the previous update. End/cancel preserve the last scale and finger count
+   * and carry zero translation and rotation. */
+  uint32_t gesture_phase, gesture_fingers;
+  float gesture_rotation_degrees;
 } plainroot_wayland_event_v1;
 
 enum plainroot_wayland_presentation_outcome_v1 {
@@ -286,6 +302,11 @@ PLAINROOT_WAYLAND_API int plainroot_wayland_display_dispatch_with_fds_v1(
     plainroot_wayland_poll_fd_v1 *additional_fds,
     size_t additional_fd_count, int timeout_milliseconds,
     char *error_buffer, size_t error_buffer_size);
+/* Nonzero when the current seat can receive compositor swipe and pinch
+ * events. The result can change as seat capabilities and globals change. */
+PLAINROOT_WAYLAND_API int plainroot_wayland_display_has_pointer_gestures_v1(
+    const plainroot_wayland_display *display);
+
 /* Resolve an evdev key for a client-scheduled repeat using current XKB state.
  * Returns zero when the window no longer has keyboard focus or the key no
  * longer repeats in the current keymap. The caller tracks held key releases. */

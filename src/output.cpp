@@ -1,4 +1,5 @@
 #include "internal.hpp"
+#include "pointer-gestures-client-protocol.h"
 
 #include <algorithm>
 #include <cstring>
@@ -142,6 +143,15 @@ void registry_global(void *data, wl_registry *registry, uint32_t name,
     bind_text_input(display);
     return;
   }
+  if (std::strcmp(interface, zwp_pointer_gestures_v1_interface.name) == 0 &&
+      !display->gesture_manager) {
+    display->gesture_manager = static_cast<zwp_pointer_gestures_v1 *>(
+        wl_registry_bind(registry, name, &zwp_pointer_gestures_v1_interface,
+                         std::min(version, 2u)));
+    display->gesture_manager_name = name;
+    bind_gestures(display);
+    return;
+  }
   if (std::strcmp(interface, wl_seat_interface.name) == 0 &&
       display->seat == nullptr) {
     const uint32_t bind_version =
@@ -201,6 +211,8 @@ void registry_global_remove(void *data, wl_registry *, uint32_t name) {
   auto *display = static_cast<plainroot_wayland_display *>(data);
   if (display == nullptr) return;
   remove_output(display, name);
+  if (display->gesture_manager && display->gesture_manager_name == name)
+    release_gesture_manager(display);
   if (display->text_manager && display->text_manager_name == name) {
     release_text_input(display);
     zwp_text_input_manager_v3_destroy(display->text_manager);

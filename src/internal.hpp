@@ -168,6 +168,12 @@ struct plainroot_wayland_display {
   wl_data_device_manager *data_device_manager = nullptr;
   wl_data_device *data_device = nullptr;
   uint32_t seat_global_name = 0;
+  struct zwp_pointer_gestures_v1 *gesture_manager = nullptr;
+  uint32_t gesture_manager_name = 0;
+  struct zwp_pointer_gesture_swipe_v1 *swipe = nullptr;
+  struct zwp_pointer_gesture_pinch_v1 *pinch = nullptr;
+  // The begin surface owns the sequence until completion or cancellation.
+  plainroot_wayland_event_v1 active_gesture{};
   wl_pointer *pointer = nullptr;
   wl_keyboard *keyboard = nullptr;
   xkb_context *xkb = nullptr;
@@ -221,6 +227,11 @@ void remove_output(plainroot_wayland_display *display, uint32_t global_name);
 const zwp_text_input_v3_listener &text_input_listener();
 void bind_text_input(plainroot_wayland_display *display);
 void release_text_input(plainroot_wayland_display *display);
+void bind_gestures(plainroot_wayland_display *display);
+void release_gestures(plainroot_wayland_display *display);
+void release_gesture_manager(plainroot_wayland_display *display);
+void cancel_gesture(plainroot_wayland_display *display);
+void release_pointer(plainroot_wayland_display *display);
 void update_seat(plainroot_wayland_display *display, uint32_t capabilities);
 void initialize_pointer_cursor(plainroot_wayland_display *display) noexcept;
 void destroy_pointer_cursor(plainroot_wayland_display *display) noexcept;

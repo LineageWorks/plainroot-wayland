@@ -18,8 +18,14 @@ provides UTF-8 clipboard text. Compositors advertising
 `zwp_text_input_manager_v3` also support input-method focus, bounded surrounding
 text, cursor geometry, and atomic preedit, delete and commit batches. Applications
 enable text input for a focused editable control after a text-input enter event
-and retrieve each edit immediately after its done event. Fractional scaling and
-touchpad-specific gestures remain future optional capabilities.
+and retrieve each edit immediately after its done event.
+
+When the seat has a pointer and the compositor advertises
+`zwp_pointer_gestures_v1`, applications can also receive swipe and pinch
+events. `plainroot_wayland_display_has_pointer_gestures_v1()` reports current
+availability. The begin surface owns the gesture through end or cancellation.
+Pointer focus loss, seat removal and protocol removal cancel an active
+sequence. Fractional scaling remains a future optional capability.
 
 Keyboard press events report whether the current XKB map permits repetition.
 When a client repeat timer fires, `plainroot_wayland_window_resolve_key_repeat_v1()`

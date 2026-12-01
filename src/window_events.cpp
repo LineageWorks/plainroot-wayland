@@ -64,6 +64,7 @@ void destroy_window(plainroot_wayland_window *window) noexcept {
       display->pointer_window = nullptr;
       window->pointer_entered = false;
     }
+    if (display->active_gesture.window_id == window->id) cancel_gesture(display);
     if (display->text_window == window->id) {
       plainroot_wayland_window_set_text_input_v1(window, nullptr);
       display->text_window = 0;

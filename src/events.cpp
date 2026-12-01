@@ -65,8 +65,7 @@ int plainroot_wayland_display_next_event(plainroot_wayland_display *display,
   if (display->delivered_edit && next.window_id == display->text_window &&
       display->delivered_edit->field_id == display->sent_text.field_id)
     display->defer_text_state = display->delivered_edit->serial != display->text_serial;
-  const size_t size = event->struct_size >= sizeof(*event) ? sizeof(*event)
-                                                           : legacy_size;
+  const size_t size = std::min<size_t>(event->struct_size, sizeof(*event));
   display->delivered_input_serial = next.input_serial;
   display->delivered_input_window_id = next.window_id;
   std::memcpy(event, &next, size);

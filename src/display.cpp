@@ -21,10 +21,10 @@ void destroy_display(plainroot_wayland_display *display) noexcept {
   display->windows.clear();
   release_text_input(display);
   if (display->text_manager) zwp_text_input_manager_v3_destroy(display->text_manager);
+  release_gesture_manager(display);
   destroy_clipboard(display);
-  if (display->pointer != nullptr) wl_pointer_destroy(display->pointer);
+  release_pointer(display);
   if (display->keyboard != nullptr) wl_keyboard_destroy(display->keyboard);
-  display->pointer = nullptr;
   display->keyboard = nullptr;
   if (display->seat != nullptr) wl_seat_destroy(display->seat);
   display->seat = nullptr;
