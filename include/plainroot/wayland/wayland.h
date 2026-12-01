@@ -171,6 +171,10 @@ enum plainroot_wayland_event_flags_v1 {
   PLAINROOT_WAYLAND_EVENT_FLAG_RELEASED = 1u << 1,
   PLAINROOT_WAYLAND_EVENT_FLAG_HORIZONTAL = 1u << 2,
   PLAINROOT_WAYLAND_EVENT_FLAG_VERTICAL = 1u << 3,
+  /* The active XKB keymap permits this key to repeat. */
+  PLAINROOT_WAYLAND_EVENT_FLAG_REPEATABLE = 1u << 4,
+  /* A compositor-generated repetition of an already-held key, also PRESSED. */
+  PLAINROOT_WAYLAND_EVENT_FLAG_REPEATED = 1u << 5,
 };
 
 enum plainroot_wayland_modifier_v1 {
@@ -282,6 +286,13 @@ PLAINROOT_WAYLAND_API int plainroot_wayland_display_dispatch_with_fds_v1(
     plainroot_wayland_poll_fd_v1 *additional_fds,
     size_t additional_fd_count, int timeout_milliseconds,
     char *error_buffer, size_t error_buffer_size);
+/* Resolve an evdev key for a client-scheduled repeat using current XKB state.
+ * Returns zero when the window no longer has keyboard focus or the key no
+ * longer repeats in the current keymap. The caller tracks held key releases. */
+PLAINROOT_WAYLAND_API int plainroot_wayland_window_resolve_key_repeat_v1(
+    const plainroot_wayland_window *window, uint32_t code,
+    uint32_t *keysym, uint32_t *modifiers);
+
 /* A nonzero field_id identifies a focused editable control. Surrounding text
  * is optional, at most 4000 UTF-8 bytes, with cursor and anchor byte offsets.
  * Supply a null state to disable input. Coordinates are surface-local. */

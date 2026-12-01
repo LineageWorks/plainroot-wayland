@@ -24,6 +24,11 @@ uint32_t current_modifiers(const plainroot_wayland_display *display) {
   return result;
 }
 
+bool repeatable(const plainroot_wayland_display *display, uint32_t key) {
+  return display->keymap && key <= UINT32_MAX - 8 &&
+         xkb_keymap_key_repeats(display->keymap, key + 8) != 0;
+}
+
 }  // namespace
 
 const wl_keyboard_listener &keyboard_protocol_listener() {
@@ -41,6 +46,11 @@ const wl_keyboard_listener &keyboard_protocol_listener() {
 void keyboard_keymap(void *data, wl_keyboard *, uint32_t format, int32_t fd,
                      uint32_t size) {
   auto *display = static_cast<plainroot_wayland_display *>(data);
+  // A replacement invalidates the previous map, including its repeat policy.
+  xkb_state_unref(display->key_state);
+  xkb_keymap_unref(display->keymap);
+  display->key_state = nullptr;
+  display->keymap = nullptr;
   if (fd < 0) return;
   if (format != WL_KEYBOARD_KEYMAP_FORMAT_XKB_V1 || size == 0) {
     close(fd);
@@ -49,26 +59,16 @@ void keyboard_keymap(void *data, wl_keyboard *, uint32_t format, int32_t fd,
   void *mapping = mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0);
   close(fd);
   if (mapping == MAP_FAILED) return;
-  if (display->xkb == nullptr)
+  if (!display->xkb)
     display->xkb = xkb_context_new(XKB_CONTEXT_NO_FLAGS);
-  if (display->xkb == nullptr) {
-    munmap(mapping, size);
-    return;
+  if (display->xkb) {
+    const auto *text = static_cast<const char *>(mapping);
+    display->keymap = xkb_keymap_new_from_buffer(display->xkb, text,
+        size - (text[size - 1] == '\0'), XKB_KEYMAP_FORMAT_TEXT_V1,
+        XKB_KEYMAP_COMPILE_NO_FLAGS);
+    if (display->keymap) display->key_state = xkb_state_new(display->keymap);
   }
-  auto *keymap = xkb_keymap_new_from_string(
-      display->xkb, static_cast<const char *>(mapping),
-      XKB_KEYMAP_FORMAT_TEXT_V1, XKB_KEYMAP_COMPILE_NO_FLAGS);
   munmap(mapping, size);
-  if (keymap == nullptr) return;
-  auto *state = xkb_state_new(keymap);
-  if (state == nullptr) {
-    xkb_keymap_unref(keymap);
-    return;
-  }
-  if (display->key_state != nullptr) xkb_state_unref(display->key_state);
-  if (display->keymap != nullptr) xkb_keymap_unref(display->keymap);
-  display->keymap = keymap;
-  display->key_state = state;
 }
 
 void keyboard_enter(void *data, wl_keyboard *, uint32_t, wl_surface *surface,
@@ -116,25 +116,29 @@ void keyboard_key(void *data, wl_keyboard *, uint32_t serial, uint32_t time,
     window->key_press_serial = serial;
     window->key_press_code = key;
   }
-  if (display->key_state != nullptr)
-    xkb_state_update_key(display->key_state, key + 8,
-                         state == WL_KEYBOARD_KEY_STATE_PRESSED
-                             ? XKB_KEY_DOWN
-                             : XKB_KEY_UP);
+  // The compositor supplies authoritative modifiers and group via
+  // wl_keyboard.modifiers. Mixing update_key with update_mask double-applies
+  // transitions such as latched modifiers and layout switches.
+  bool repeated = false;
+#ifdef WL_KEYBOARD_KEY_STATE_REPEATED_SINCE_VERSION
+  repeated = state == WL_KEYBOARD_KEY_STATE_REPEATED;
+#endif
   auto event = make_event(PLAINROOT_WAYLAND_EVENT_KEY, window->id);
   event.time_milliseconds = time;
   event.code = key;
-  if (window->key_press_code == key) {
+  if (!repeated && window->key_press_code == key) {
     event.input_serial = window->key_press_serial;
     if (state != WL_KEYBOARD_KEY_STATE_PRESSED) window->key_press_serial = 0;
   }
-  event.keysym = display->key_state == nullptr
+  event.keysym = display->key_state == nullptr || key > UINT32_MAX - 8
                      ? 0
                      : xkb_state_key_get_one_sym(display->key_state, key + 8);
   event.modifiers = current_modifiers(display);
-  event.flags = state == WL_KEYBOARD_KEY_STATE_PRESSED
+  event.flags = state == WL_KEYBOARD_KEY_STATE_PRESSED || repeated
                     ? PLAINROOT_WAYLAND_EVENT_FLAG_PRESSED
                     : PLAINROOT_WAYLAND_EVENT_FLAG_RELEASED;
+  if (repeatable(display, key)) event.flags |= PLAINROOT_WAYLAND_EVENT_FLAG_REPEATABLE;
+  if (repeated) event.flags |= PLAINROOT_WAYLAND_EVENT_FLAG_REPEATED;
   enqueue(display, event);
 }
 
@@ -161,3 +165,18 @@ void keyboard_repeat_info(void *data, wl_keyboard *, int32_t rate,
 }
 
 }  // namespace plainroot::wayland::internal
+
+extern "C" int plainroot_wayland_window_resolve_key_repeat_v1(
+    const plainroot_wayland_window *window, uint32_t code,
+    uint32_t *keysym, uint32_t *modifiers) {
+  using namespace plainroot::wayland::internal;
+  if (!window || !owner_thread(window->display) || !keysym || !modifiers)
+    return 0;
+  auto *display = window->display;
+  if (display->keyboard_window != window || !display->key_state ||
+      !repeatable(display, code))
+    return 0;
+  *keysym = xkb_state_key_get_one_sym(display->key_state, code + 8);
+  *modifiers = current_modifiers(display);
+  return 1;
+}

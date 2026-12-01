@@ -21,6 +21,12 @@ enable text input for a focused editable control after a text-input enter event
 and retrieve each edit immediately after its done event. Fractional scaling and
 touchpad-specific gestures remain future optional capabilities.
 
+Keyboard press events report whether the current XKB map permits repetition.
+When a client repeat timer fires, `plainroot_wayland_window_resolve_key_repeat_v1()`
+translates the held evdev key using current focus, modifiers and layout. On
+compositors that send keyboard repeats themselves, the event carries both the
+pressed and repeated flags.
+
 Applications dispatch protocol events into a library-owned queue, then read
 them with `plainroot_wayland_display_next_event()`. Application work therefore
 runs outside protocol callbacks. One thread owns a display and all windows

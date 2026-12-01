@@ -1,7 +1,7 @@
 project(
   'plainroot-wayland',
   ['c', 'cpp'],
-  version: '0.8.0',
+  version: '0.9.0',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -225,6 +225,15 @@ suspension_test = executable('plainroot-wayland-window-suspension-test',
   dependencies: [wayland_dep, wayland_cursor_dep, xkbcommon_dep, threads_dep],
   cpp_args: wayland_cpp_args, build_by_default: get_option('build_tests'))
 test('Wayland toplevel suspend and resume', suspension_test)
+
+keyboard_repeat_test = executable('plainroot-wayland-keyboard-repeat-test',
+  ['tests/keyboard_repeat.cpp', text_input_header, xdg_shell_header,
+   xdg_foreign_header, activation_header, presentation_time_header, layer_shell_header],
+  objects: wayland_library.extract_all_objects(recursive: true),
+  include_directories: include_directories('include', 'src', '.'),
+  dependencies: [wayland_dep, wayland_cursor_dep, xkbcommon_dep, threads_dep],
+  cpp_args: wayland_cpp_args, build_by_default: get_option('build_tests'))
+test('Wayland live keyboard repeat state', keyboard_repeat_test)
 
 server_dep = dependency('wayland-server', required: get_option('build_tests'))
 if server_dep.found()
