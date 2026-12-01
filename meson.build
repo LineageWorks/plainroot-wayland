@@ -1,7 +1,7 @@
 project(
   'plainroot-wayland',
   ['c', 'cpp'],
-  version: '0.6.4',
+  version: '0.7.0',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -89,7 +89,18 @@ activation_code = custom_target(
   command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'],
 )
 
+text_input_xml = files(wayland_protocols_dep.get_variable('pkgdatadir') /
+  'unstable/text-input/text-input-unstable-v3.xml')
+text_input_header = custom_target('text-input-client-header', input: text_input_xml,
+  output: 'text-input-client-protocol.h',
+  command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'])
+text_input_code = custom_target('text-input-private-code', input: text_input_xml,
+  output: 'text-input-protocol.c',
+  command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
+
 wayland_protocol_sources = [
+  text_input_header,
+  text_input_code,
   xdg_shell_header,
   xdg_shell_code,
   xdg_foreign_header,
@@ -143,6 +154,7 @@ wayland_library = library(
     'src/display.cpp',
     'src/events.cpp',
     'src/input.cpp',
+    'src/text_input.cpp',
     'src/input_keyboard.cpp',
     'src/input_pointer.cpp',
     'src/clipboard.cpp',
@@ -203,4 +215,19 @@ if get_option('build_probe')
     dependencies: [wayland_dep],
     install: false,
   )
+endif
+
+server_dep = dependency('wayland-server', required: get_option('build_tests'))
+if server_dep.found()
+  text_input_server_header = custom_target('text-input-server-header', input: text_input_xml,
+    output: 'text-input-server-protocol.h',
+    command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'])
+  text_input_test = executable('plainroot-wayland-text-input-test',
+    ['tests/text_input.cpp', text_input_server_header, text_input_header, xdg_shell_header,
+     xdg_foreign_header, activation_header, presentation_time_header, layer_shell_header],
+    objects: wayland_library.extract_all_objects(recursive: true),
+    include_directories: include_directories('include', 'src', '.'),
+    dependencies: [wayland_dep, wayland_cursor_dep, xkbcommon_dep, threads_dep, server_dep],
+    cpp_args: wayland_cpp_args, build_by_default: get_option('build_tests'))
+  test('Wayland text-input-v3 protocol', text_input_test)
 endif

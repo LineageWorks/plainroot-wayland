@@ -19,6 +19,8 @@ void destroy_display(plainroot_wayland_display *display) noexcept {
   for (auto &[id, window] : display->windows)
     destroy_window(window.get());
   display->windows.clear();
+  release_text_input(display);
+  if (display->text_manager) zwp_text_input_manager_v3_destroy(display->text_manager);
   destroy_clipboard(display);
   if (display->pointer != nullptr) wl_pointer_destroy(display->pointer);
   if (display->keyboard != nullptr) wl_keyboard_destroy(display->keyboard);

@@ -161,6 +161,9 @@ enum plainroot_wayland_event_type_v1 {
   PLAINROOT_WAYLAND_EVENT_POINTER_AXIS = 16,
   PLAINROOT_WAYLAND_EVENT_KEYBOARD_REPEAT_INFO = 17,
   PLAINROOT_WAYLAND_EVENT_WINDOW_FRAME_READY = 18,
+  PLAINROOT_WAYLAND_EVENT_TEXT_INPUT_ENTER = 19,
+  PLAINROOT_WAYLAND_EVENT_TEXT_INPUT_LEAVE = 20,
+  PLAINROOT_WAYLAND_EVENT_TEXT_INPUT_DONE = 21,
 };
 
 enum plainroot_wayland_event_flags_v1 {
@@ -276,6 +279,31 @@ PLAINROOT_WAYLAND_API int plainroot_wayland_display_dispatch_with_fds_v1(
     plainroot_wayland_poll_fd_v1 *additional_fds,
     size_t additional_fd_count, int timeout_milliseconds,
     char *error_buffer, size_t error_buffer_size);
+/* A nonzero field_id identifies a focused editable control. Surrounding text
+ * is optional, at most 4000 UTF-8 bytes, with cursor and anchor byte offsets.
+ * Supply a null state to disable input. Coordinates are surface-local. */
+typedef struct plainroot_wayland_text_input_state_v1 {
+  uint32_t struct_size;
+  uint64_t field_id;
+  const char *surrounding;
+  int32_t cursor, anchor;
+  int32_t x, y, width, height;
+  uint8_t password, multiline, input_method_change;
+} plainroot_wayland_text_input_state_v1;
+typedef struct plainroot_wayland_text_edit_v1 {
+  uint32_t struct_size;
+  uint64_t field_id;
+  const char *preedit, *commit;
+  int32_t cursor_begin, cursor_end;
+  uint32_t delete_before, delete_after;
+} plainroot_wayland_text_edit_v1;
+PLAINROOT_WAYLAND_API int plainroot_wayland_window_set_text_input_v1(
+    plainroot_wayland_window *window, const plainroot_wayland_text_input_state_v1 *state);
+/* Returns the batch for the most recently dequeued TEXT_INPUT_DONE. Strings
+ * are borrowed until the next successful next_event call. */
+PLAINROOT_WAYLAND_API int plainroot_wayland_display_get_text_edit_v1(
+    const plainroot_wayland_display *display, plainroot_wayland_text_edit_v1 *edit);
+
 /* Returns one when an event was copied, zero when the queue is empty or the
  * arguments are invalid. Event coordinates are logical surface units. Key and
  * button codes are Linux evdev codes; keysyms use XKB values. Repeat-info

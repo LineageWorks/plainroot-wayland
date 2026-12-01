@@ -4,6 +4,8 @@
 #include <plainroot/wayland/wayland.h>
 
 #include "xdg-shell-client-protocol.h"
+#include "text-input-client-protocol.h"
+#include <optional>
 #include "xdg-foreign-client-protocol.h"
 #include "wlr-layer-shell-client-protocol.h"
 #include "presentation-time-client-protocol.h"
@@ -113,7 +115,29 @@ struct plainroot_wayland_activation_request {
   }
 };
 
+struct text_edit_batch {
+  uint64_t field_id = 0;
+  uint32_t serial = 0;
+  std::string preedit;
+  std::optional<std::string> commit;
+  int32_t cursor_begin = 0, cursor_end = 0;
+  uint32_t before = 0, after = 0;
+};
+struct queued_event {
+  plainroot_wayland_event_v1 event;
+  std::unique_ptr<text_edit_batch> edit;
+};
 struct plainroot_wayland_display {
+  zwp_text_input_manager_v3 *text_manager = nullptr;
+  uint32_t text_manager_name = 0;
+  zwp_text_input_v3 *text_input = nullptr;
+  uint64_t text_window = 0;
+  uint32_t text_serial = 0, enabled_serial = 0;
+  plainroot_wayland_text_input_state_v1 sent_text{};
+  std::optional<std::string> sent_surrounding;
+  bool defer_text_state = false;
+  text_edit_batch pending_edit;
+  std::unique_ptr<text_edit_batch> delivered_edit;
   wl_display *connection = nullptr;
   wl_registry *registry = nullptr;
   wl_compositor *compositor = nullptr;
@@ -166,7 +190,7 @@ struct plainroot_wayland_display {
   uint64_t popup_id = 0;
   uint32_t delivered_input_serial = 0;
   uint64_t delivered_input_window_id = 0;
-  std::deque<plainroot_wayland_event_v1> events;
+  std::deque<queued_event> events;
   std::deque<plainroot_wayland_presentation_feedback_v1>
       presentation_feedback_events;
   plainroot_wayland_window *keyboard_window = nullptr;
@@ -192,6 +216,9 @@ const xdg_surface_listener &xdg_surface_protocol_listener();
 const xdg_toplevel_listener &toplevel_protocol_listener();
 const wl_surface_listener &surface_protocol_listener();
 void remove_output(plainroot_wayland_display *display, uint32_t global_name);
+const zwp_text_input_v3_listener &text_input_listener();
+void bind_text_input(plainroot_wayland_display *display);
+void release_text_input(plainroot_wayland_display *display);
 void update_seat(plainroot_wayland_display *display, uint32_t capabilities);
 void initialize_pointer_cursor(plainroot_wayland_display *display) noexcept;
 void destroy_pointer_cursor(plainroot_wayland_display *display) noexcept;

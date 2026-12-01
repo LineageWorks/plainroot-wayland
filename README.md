@@ -14,7 +14,11 @@ compositor-specific IPC. The compositor owns toplevel placement and tiling.
 `wl_output` metadata and compositor configure events drive output and surface
 state. Layer-shell is detected as an optional capability; ordinary toplevels
 continue to work when it is unavailable. The core data-device protocol
-provides UTF-8 clipboard text. Fractional scaling, text-input methods, and
+provides UTF-8 clipboard text. Compositors advertising
+`zwp_text_input_manager_v3` also support input-method focus, bounded surrounding
+text, cursor geometry, and atomic preedit, delete and commit batches. Applications
+enable text input for a focused editable control after a text-input enter event
+and retrieve each edit immediately after its done event. Fractional scaling and
 touchpad-specific gestures remain future optional capabilities.
 
 Applications dispatch protocol events into a library-owned queue, then read

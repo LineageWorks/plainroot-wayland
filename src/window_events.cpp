@@ -64,6 +64,10 @@ void destroy_window(plainroot_wayland_window *window) noexcept {
       display->pointer_window = nullptr;
       window->pointer_entered = false;
     }
+    if (display->text_window == window->id) {
+      plainroot_wayland_window_set_text_input_v1(window, nullptr);
+      display->text_window = 0;
+    }
     if (window->surface != nullptr) display->surfaces.erase(window->surface);
     if (display->popup_id == window->id) {
       display->popup_id = 0;

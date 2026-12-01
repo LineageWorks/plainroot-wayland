@@ -37,7 +37,7 @@ void enqueue(plainroot_wayland_display *display,
              const plainroot_wayland_event_v1 &event) noexcept {
   if (display == nullptr) return;
   try {
-    display->events.push_back(event);
+    display->events.push_back({event, {}});
   } catch (...) {
     display->event_allocation_failed = true;
   }
@@ -59,7 +59,12 @@ int plainroot_wayland_display_next_event(plainroot_wayland_display *display,
       !plainroot::wayland::internal::owner_thread(display))
     return 0;
   if (display->events.empty()) return 0;
-  const auto &next = display->events.front();
+  auto &queued = display->events.front();
+  const auto &next = queued.event;
+  display->delivered_edit = std::move(queued.edit);
+  if (display->delivered_edit && next.window_id == display->text_window &&
+      display->delivered_edit->field_id == display->sent_text.field_id)
+    display->defer_text_state = display->delivered_edit->serial != display->text_serial;
   const size_t size = event->struct_size >= sizeof(*event) ? sizeof(*event)
                                                            : legacy_size;
   display->delivered_input_serial = next.input_serial;

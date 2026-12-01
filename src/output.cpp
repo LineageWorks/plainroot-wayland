@@ -134,6 +134,14 @@ void registry_global(void *data, wl_registry *registry, uint32_t name,
     update_data_device(display);
     return;
   }
+  if (std::strcmp(interface, zwp_text_input_manager_v3_interface.name) == 0 &&
+      display->text_manager == nullptr) {
+    display->text_manager = static_cast<zwp_text_input_manager_v3 *>(
+        wl_registry_bind(registry, name, &zwp_text_input_manager_v3_interface, 1));
+    display->text_manager_name = name;
+    bind_text_input(display);
+    return;
+  }
   if (std::strcmp(interface, wl_seat_interface.name) == 0 &&
       display->seat == nullptr) {
     const uint32_t bind_version =
@@ -142,6 +150,7 @@ void registry_global(void *data, wl_registry *registry, uint32_t name,
         registry, name, &wl_seat_interface, bind_version));
     if (display->seat != nullptr) {
       display->seat_global_name = name;
+      bind_text_input(display);
       wl_seat_add_listener(display->seat, &seat_listener, display);
     }
     return;
@@ -192,7 +201,13 @@ void registry_global_remove(void *data, wl_registry *, uint32_t name) {
   auto *display = static_cast<plainroot_wayland_display *>(data);
   if (display == nullptr) return;
   remove_output(display, name);
+  if (display->text_manager && display->text_manager_name == name) {
+    release_text_input(display);
+    zwp_text_input_manager_v3_destroy(display->text_manager);
+    display->text_manager = nullptr;
+  }
   if (display->seat != nullptr && display->seat_global_name == name) {
+    release_text_input(display);
     update_seat(display, 0);
     wl_seat_destroy(display->seat);
     display->seat = nullptr;
