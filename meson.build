@@ -260,6 +260,16 @@ if server_dep.found()
     dependencies: [wayland_dep, wayland_cursor_dep, xkbcommon_dep, threads_dep, server_dep],
     cpp_args: wayland_cpp_args, build_by_default: get_option('build_tests'))
   test('Wayland swipe and pinch protocol', gestures_test, timeout: 10)
+  transient_server_header = custom_target('transient-xdg-shell-server-header', input: xdg_shell_xml,
+    output: 'xdg-shell-server-protocol.h', command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'])
+  transient_test = executable('plainroot-wayland-local-transient-test',
+    ['tests/local_transient.cpp', transient_server_header, text_input_header, xdg_shell_header,
+     xdg_foreign_header, activation_header, presentation_time_header, layer_shell_header],
+    objects: wayland_library.extract_all_objects(recursive: true),
+    include_directories: include_directories('include', 'src', '.'),
+    dependencies: [wayland_dep, wayland_cursor_dep, xkbcommon_dep, threads_dep, server_dep],
+    cpp_args: wayland_cpp_args, build_by_default: get_option('build_tests'))
+  test('Local transient parent before mapping without xdg-dialog', transient_test)
   text_input_server_header = custom_target('text-input-server-header', input: text_input_xml,
     output: 'text-input-server-protocol.h',
     command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'])

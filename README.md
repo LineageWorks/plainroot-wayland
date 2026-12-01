@@ -76,6 +76,11 @@ repainting its surface. Read the window state after a configure event to
 detect suspension and resumption. Size and render-target generation stay
 stable when only suspension changes.
 
+For two toplevels on the same connection, `plainroot_wayland_window_create_transient_v1`
+establishes their local xdg-shell parent relationship before mapping. A modal
+child also requests the xdg-dialog hint on compositors that advertise it.
+Callers own both windows, input filtering and child teardown.
+
 ## Build
 
 Dependencies are `wayland-client`, `wayland-cursor`, `wayland-protocols`,

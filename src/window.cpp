@@ -65,8 +65,8 @@ const zxdg_imported_v2_listener &imported_parent_listener() {
 
 extern "C" {
 
-int plainroot_wayland_window_create(
-    plainroot_wayland_display *display,
+static int create_toplevel(
+    plainroot_wayland_display *display, plainroot_wayland_window *parent,
     const plainroot_wayland_window_options_v1 *options,
     plainroot_wayland_window **result, char *error_buffer,
     size_t error_buffer_size) {
@@ -99,10 +99,16 @@ int plainroot_wayland_window_create(
   const bool has_parent_handle =
       options != nullptr && options->struct_size >= parent_handle_size;
   const bool has_modal = options != nullptr && options->struct_size >= modal_size;
-  const bool modal_requested =
-      has_modal && options->modal != 0 && has_parent_handle &&
-      options->parent_window_handle != nullptr &&
-      options->parent_window_handle[0] != '\0';
+  const bool foreign_parent = has_parent_handle && options->parent_window_handle != nullptr &&
+                              options->parent_window_handle[0] != '\0';
+  if (parent != nullptr &&
+      (parent->display != display || parent->toplevel == nullptr ||
+       parent->close_requested || foreign_parent)) {
+    set_error(error_buffer, error_buffer_size, "invalid local transient parent");
+    return 0;
+  }
+  const bool modal_requested = has_modal && options->modal != 0 &&
+                               (parent != nullptr || foreign_parent);
   if (options != nullptr && has_modal && options->modal > 1U) {
     set_error(error_buffer, error_buffer_size,
               "window modal hint must be zero or one");
@@ -205,6 +211,8 @@ int plainroot_wayland_window_create(
       }
     }
 
+    if (parent != nullptr) xdg_toplevel_set_parent(window->toplevel, parent->toplevel);
+
     if (has_parent_handle && options->parent_window_handle != nullptr &&
         options->parent_window_handle[0] != '\0' &&
         display->xdg_importer != nullptr) {
@@ -221,20 +229,20 @@ int plainroot_wayland_window_create(
         zxdg_imported_v2_set_parent_of(window->imported_parent,
                                        window->surface);
     }
-    if (modal_requested && window->imported_parent == nullptr) {
+    if (modal_requested && parent == nullptr && window->imported_parent == nullptr) {
       set_error(error_buffer, error_buffer_size,
                 "unable to import the requested modal parent window");
       destroy_window(window.get());
       return 0;
     }
 #ifdef PLAINROOT_WAYLAND_HAS_XDG_DIALOG
-    if (modal_requested && display->xdg_dialog_manager == nullptr) {
+    if (modal_requested && parent == nullptr && display->xdg_dialog_manager == nullptr) {
       set_error(error_buffer, error_buffer_size,
                 "the compositor does not expose modal dialog support");
       destroy_window(window.get());
       return 0;
     }
-    if (modal_requested) {
+    if (modal_requested && display->xdg_dialog_manager != nullptr) {
       window->dialog = xdg_wm_dialog_v1_get_xdg_dialog(
           display->xdg_dialog_manager, window->toplevel);
       if (window->dialog == nullptr) {
@@ -246,7 +254,7 @@ int plainroot_wayland_window_create(
       xdg_dialog_v1_set_modal(window->dialog);
     }
 #else
-    if (modal_requested) {
+    if (modal_requested && parent == nullptr) {
       set_error(error_buffer, error_buffer_size,
                 "this build does not include modal dialog protocol support");
       destroy_window(window.get());
@@ -288,6 +296,19 @@ int plainroot_wayland_window_create(
               "unable to allocate a Wayland window");
     return 0;
   }
+}
+
+int plainroot_wayland_window_create(
+    plainroot_wayland_display *display, const plainroot_wayland_window_options_v1 *options,
+    plainroot_wayland_window **result, char *error_buffer, size_t error_buffer_size) {
+  return create_toplevel(display, nullptr, options, result, error_buffer, error_buffer_size);
+}
+
+int plainroot_wayland_window_create_transient_v1(
+    plainroot_wayland_window *parent, const plainroot_wayland_window_options_v1 *options,
+    plainroot_wayland_window **result, char *error_buffer, size_t error_buffer_size) {
+  return create_toplevel(parent ? parent->display : nullptr, parent, options, result,
+                         error_buffer, error_buffer_size);
 }
 
 void plainroot_wayland_window_destroy(plainroot_wayland_window *window) {

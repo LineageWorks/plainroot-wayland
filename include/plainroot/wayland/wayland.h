@@ -390,6 +390,15 @@ PLAINROOT_WAYLAND_API int plainroot_wayland_window_create(
     const plainroot_wayland_window_options_v1 *options,
     plainroot_wayland_window **window, char *error_buffer,
     size_t error_buffer_size);
+/* Create a local xdg-shell toplevel and set its parent before its first
+ * surface commit. Supply a live toplevel and leave parent_window_handle
+ * empty. A modal request adds xdg-dialog's hint when available. The caller
+ * owns the child lifetime and enforces input modality. */
+PLAINROOT_WAYLAND_API int plainroot_wayland_window_create_transient_v1(
+    plainroot_wayland_window *parent,
+    const plainroot_wayland_window_options_v1 *options,
+    plainroot_wayland_window **result, char *error_buffer, size_t error_buffer_size);
+
 /* Creates a layer-shell surface using the same opaque lifecycle handle as a
  * toplevel window. Requires zwlr_layer_shell_v1 from the compositor. */
 PLAINROOT_WAYLAND_API int plainroot_wayland_layer_surface_create_v1(
