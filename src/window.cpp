@@ -325,6 +325,7 @@ int plainroot_wayland_window_get_state(
       !plainroot::wayland::internal::owner_thread(window->display))
     return 0;
   state->flags = 0;
+  if (window->suspended) state->flags |= PLAINROOT_WAYLAND_WINDOW_SUSPENDED;
   if (window->configured) state->flags |= PLAINROOT_WAYLAND_WINDOW_CONFIGURED;
   if (window->close_requested)
     state->flags |= PLAINROOT_WAYLAND_WINDOW_CLOSE_REQUESTED;

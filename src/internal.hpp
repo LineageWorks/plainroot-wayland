@@ -82,6 +82,8 @@ struct plainroot_wayland_window {
   uint64_t next_frame_sequence = 0;
   uint64_t pending_presentation_feedback_sequence = 0;
   bool configured = false;
+  bool pending_suspended = false;
+  bool suspended = false;
   bool close_requested = false;
   bool keyboard_focused = false;
   bool pointer_entered = false;

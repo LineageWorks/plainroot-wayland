@@ -58,6 +58,12 @@ v1 options size receive zero margins.
 The compositor's `wlr-layer-shell` implementation is required only when an
 application requests a layer surface.
 
+On xdg-shell v6 and later a configured toplevel can report
+`PLAINROOT_WAYLAND_WINDOW_SUSPENDED` while the compositor has stopped
+repainting its surface. Read the window state after a configure event to
+detect suspension and resumption. Size and render-target generation stay
+stable when only suspension changes.
+
 ## Build
 
 Dependencies are `wayland-client`, `wayland-cursor`, `wayland-protocols`,

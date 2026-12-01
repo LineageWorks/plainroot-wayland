@@ -130,9 +130,20 @@ void destroy_window(plainroot_wayland_window *window) noexcept {
 }
 
 void toplevel_configure(void *data, xdg_toplevel *, int32_t width,
-                        int32_t height, wl_array *) {
+                        int32_t height, wl_array *states) {
   auto *window = static_cast<plainroot_wayland_window *>(data);
   if (window == nullptr) return;
+  window->pending_suspended = false;
+#ifdef XDG_TOPLEVEL_STATE_SUSPENDED_SINCE_VERSION
+  if (states != nullptr && states->size >= sizeof(uint32_t)) {
+    const auto *first = static_cast<const uint32_t *>(states->data);
+    const auto *end = first + states->size / sizeof(uint32_t);
+    window->pending_suspended =
+        std::find(first, end, XDG_TOPLEVEL_STATE_SUSPENDED) != end;
+  }
+#else
+  (void)states;
+#endif
   window->pending_width = width;
   window->pending_height = height;
 }
@@ -175,6 +186,7 @@ void surface_configure(void *data, xdg_surface *surface, uint32_t serial) {
   window->width = next_width;
   window->height = next_height;
   window->configured = true;
+  window->suspended = window->pending_suspended;
   auto event = make_event(PLAINROOT_WAYLAND_EVENT_WINDOW_CONFIGURED, window->id);
   event.width = static_cast<int32_t>(window->width);
   event.height = static_cast<int32_t>(window->height);

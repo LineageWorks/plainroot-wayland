@@ -247,6 +247,9 @@ enum plainroot_wayland_window_state_flags_v1 {
   PLAINROOT_WAYLAND_WINDOW_CLOSE_REQUESTED = 1u << 1,
   PLAINROOT_WAYLAND_WINDOW_KEYBOARD_FOCUSED = 1u << 2,
   PLAINROOT_WAYLAND_WINDOW_POINTER_ENTERED = 1u << 3,
+  /* xdg-shell v6+ compositor hint that the toplevel is not being repainted.
+   * Published with surface configure. Older compositors leave this bit clear. */
+  PLAINROOT_WAYLAND_WINDOW_SUSPENDED = 1u << 4,
 };
 
 PLAINROOT_WAYLAND_API uint32_t plainroot_wayland_abi_version(void);

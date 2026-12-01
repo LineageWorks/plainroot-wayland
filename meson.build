@@ -1,7 +1,7 @@
 project(
   'plainroot-wayland',
   ['c', 'cpp'],
-  version: '0.7.0',
+  version: '0.8.0',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -216,6 +216,15 @@ if get_option('build_probe')
     install: false,
   )
 endif
+
+suspension_test = executable('plainroot-wayland-window-suspension-test',
+  ['tests/window_suspension.cpp', text_input_header, xdg_shell_header,
+   xdg_foreign_header, activation_header, presentation_time_header, layer_shell_header],
+  objects: wayland_library.extract_all_objects(recursive: true),
+  include_directories: include_directories('include', 'src', '.'),
+  dependencies: [wayland_dep, wayland_cursor_dep, xkbcommon_dep, threads_dep],
+  cpp_args: wayland_cpp_args, build_by_default: get_option('build_tests'))
+test('Wayland toplevel suspend and resume', suspension_test)
 
 server_dep = dependency('wayland-server', required: get_option('build_tests'))
 if server_dep.found()
