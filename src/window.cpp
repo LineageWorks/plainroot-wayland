@@ -103,7 +103,7 @@ static int create_toplevel(
                               options->parent_window_handle[0] != '\0';
   if (parent != nullptr &&
       (parent->display != display || parent->toplevel == nullptr ||
-       parent->close_requested || foreign_parent)) {
+       foreign_parent)) {
     set_error(error_buffer, error_buffer_size, "invalid local transient parent");
     return 0;
   }

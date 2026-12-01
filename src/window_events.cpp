@@ -151,7 +151,8 @@ void toplevel_configure(void *data, xdg_toplevel *, int32_t width,
 
 void toplevel_close(void *data, xdg_toplevel *) {
   auto *window = static_cast<plainroot_wayland_window *>(data);
-  if (window == nullptr || window->close_requested) return;
+  if (window == nullptr) return;
+  // Each compositor request can be vetoed independently by the application.
   window->close_requested = true;
   enqueue(window->display,
           make_event(PLAINROOT_WAYLAND_EVENT_WINDOW_CLOSE_REQUESTED, window->id));

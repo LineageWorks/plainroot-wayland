@@ -89,6 +89,17 @@ int main() {
   plainroot_wayland_window *parent = nullptr, *child = nullptr;
   char error[256]{};
   if (!plainroot_wayland_window_create(&client, &opts, &parent, error, sizeof(error))) return 1;
+  if (wl_display_flush(client.connection) < 0 ||
+      wl_event_loop_dispatch(wl_display_get_event_loop(server), 0) < 0 ||
+      !state.surfaces[0].toplevel) return 1;
+  // A client can veto a close and open a confirmation dialog on the same
+  // parent. A later compositor close must still reach the client.
+  for (unsigned i = 0; i < 2; ++i) {
+    xdg_toplevel_send_close(state.surfaces[0].toplevel);
+    wl_display_flush_clients(server);
+    if (wl_display_dispatch(client.connection) < 0 || client.events.size() != i + 1)
+      return 1;
+  }
   opts.modal = 1;
   opts.parent_window_handle = "foreign";
   if (plainroot_wayland_window_create_transient_v1(parent, &opts, &child, error, sizeof(error)) || child) return 1;
