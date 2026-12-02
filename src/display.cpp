@@ -19,6 +19,8 @@ void destroy_display(plainroot_wayland_display *display) noexcept {
   for (auto &[id, window] : display->windows)
     destroy_window(window.get());
   display->windows.clear();
+  remove_scaling_global(display, display->fractional_scale_manager_name);
+  remove_scaling_global(display, display->viewporter_name);
   release_text_input(display);
   if (display->text_manager) zwp_text_input_manager_v3_destroy(display->text_manager);
   release_gesture_manager(display);
@@ -92,16 +94,22 @@ int plainroot_wayland_display_create(
     plainroot_wayland_display **result, char *error_buffer,
     size_t error_buffer_size) {
   using namespace plainroot::wayland::internal;
+  constexpr size_t base_size =
+      offsetof(plainroot_wayland_display_options_v1, enable_fractional_scale);
+  constexpr size_t fractional_option_size = base_size + sizeof(uint32_t);
   if (result != nullptr) *result = nullptr;
   if (result == nullptr ||
       (options != nullptr &&
-       options->struct_size < sizeof(plainroot_wayland_display_options_v1))) {
+       options->struct_size < base_size)) {
     set_error(error_buffer, error_buffer_size,
               "invalid Wayland display options");
     return 0;
   }
   try {
     auto display = std::make_unique<plainroot_wayland_display>();
+    display->enable_fractional_scale =
+        options != nullptr && options->struct_size >= fractional_option_size &&
+        options->enable_fractional_scale != 0;
     display->owner_thread = std::this_thread::get_id();
     display->connection =
         wl_display_connect(options == nullptr ? nullptr : options->display_name);

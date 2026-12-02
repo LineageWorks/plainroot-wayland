@@ -48,8 +48,21 @@ int main() {
   toplevel_configure(&window, nullptr, 0, 0, &states);
   if (!check(suspended(), "resume must wait for the surface configure")) return 1;
   surface_configure(&window, surface, 3);
-  const bool ok = check(!suspended() && window.generation == generation,
-                        "resume clears suspension without replacing the render target");
+  bool ok = check(!suspended() && window.generation == generation,
+                  "resume clears suspension without replacing the render target");
+  window.width = 35;
+  window.height = 25;
+  window.fractional_scale_units = 156;
+  uint32_t width = 0;
+  uint32_t height = 0;
+  ok &= check(plainroot_wayland_window_get_buffer_size_v1(&window, &width, &height) &&
+                  width == 46 && height == 33,
+              "fractional half-pixel buffer extents round up exactly");
+  window.fractional_scale_units = 0;
+  window.scale = 2.0F;
+  ok &= check(plainroot_wayland_window_get_buffer_size_v1(&window, &width, &height) &&
+                  width == 70 && height == 50,
+              "integer buffer extents retain integer scaling");
   wl_proxy_destroy(proxy);
   wl_display_disconnect(display.connection);
   close(sockets[1]);

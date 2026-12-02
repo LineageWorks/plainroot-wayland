@@ -93,13 +93,19 @@ extern "C" int plainroot_wayland_layer_popup_create_v1(
     window->popup_parent_id = parent->id;
     window->width = options->width;
     window->height = options->height;
-    window->scale = parent->scale;
+    if (parent->fractional_scale_units == 0)
+      window->scale = parent->scale;
 
     window->surface = wl_compositor_create_surface(display->compositor);
     if (window->surface == nullptr ||
         wl_surface_add_listener(window->surface, &surface_protocol_listener(),
                                 window.get()) != 0)
       throw std::bad_alloc();
+    if (window->scale != 1.0F && wl_surface_get_version(window->surface) >=
+        WL_SURFACE_SET_BUFFER_SCALE_SINCE_VERSION)
+      wl_surface_set_buffer_scale(window->surface,
+                                  static_cast<int32_t>(window->scale));
+    attach_fractional_scale(window.get());
     window->xdg = xdg_wm_base_get_xdg_surface(display->wm_base, window->surface);
     if (window->xdg == nullptr ||
         xdg_surface_add_listener(window->xdg, &xdg_surface_protocol_listener(),

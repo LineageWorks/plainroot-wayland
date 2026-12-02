@@ -25,7 +25,14 @@ When the seat has a pointer and the compositor advertises
 events. `plainroot_wayland_display_has_pointer_gestures_v1()` reports current
 availability. The begin surface owns the gesture through end or cancellation.
 Pointer focus loss, seat removal and protocol removal cancel an active
-sequence. Fractional scaling remains a future optional capability.
+sequence.
+
+Applications that render to pixel buffers can opt in to fractional scaling
+with `enable_fractional_scale` in the display options. Wayland uses
+`fractional-scale-v1` and `viewporter` when both are advertised, with integer
+scaling otherwise. Window state and input retain logical coordinates. Use
+`plainroot_wayland_window_get_buffer_size_v1()` for the physical buffer extent
+and recheck it when the window size or scale changes.
 
 Keyboard press events report whether the current XKB map permits repetition.
 When a client repeat timer fires, `plainroot_wayland_window_resolve_key_repeat_v1()`

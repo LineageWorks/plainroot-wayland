@@ -173,6 +173,7 @@ static int create_toplevel(
       destroy_window(window.get());
       return 0;
     }
+    attach_fractional_scale(window.get());
     window->xdg = xdg_wm_base_get_xdg_surface(display->wm_base,
                                               window->surface);
     if (window->xdg == nullptr ||
@@ -359,6 +360,28 @@ int plainroot_wayland_window_get_state(
   state->width = window->width;
   state->height = window->height;
   state->scale = window->scale;
+  return 1;
+}
+
+int plainroot_wayland_window_get_buffer_size_v1(
+    const plainroot_wayland_window *window, uint32_t *width, uint32_t *height) {
+  using namespace plainroot::wayland::internal;
+  if (window == nullptr || width == nullptr || height == nullptr ||
+      !owner_thread(window->display) || !window->configured)
+    return 0;
+  const auto to_pixels = [window](uint32_t logical) {
+    if (window->fractional_scale_units == 0)
+      return logical * static_cast<uint64_t>(window->scale);
+    return (logical * static_cast<uint64_t>(window->fractional_scale_units) +
+            fractional_scale_denominator / 2) / fractional_scale_denominator;
+  };
+  const auto pixel_width = to_pixels(window->width);
+  const auto pixel_height = to_pixels(window->height);
+  if (pixel_width == 0 || pixel_width > UINT32_MAX ||
+      pixel_height == 0 || pixel_height > UINT32_MAX)
+    return 0;
+  *width = static_cast<uint32_t>(pixel_width);
+  *height = static_cast<uint32_t>(pixel_height);
   return 1;
 }
 

@@ -49,6 +49,10 @@ typedef struct plainroot_wayland_display_options_v1 {
   uint32_t struct_size;
   /* Null uses the display selected by WAYLAND_DISPLAY and XDG_RUNTIME_DIR. */
   const char *display_name;
+  /* Optional. Nonzero enables compositor fractional scaling for surfaces on
+   * this connection. Size attached buffers with get_buffer_size_v1, and
+   * leave the surface's buffer scale and viewport under library control. */
+  uint32_t enable_fractional_scale;
 } plainroot_wayland_display_options_v1;
 
 typedef struct plainroot_wayland_window_options_v1 {
@@ -451,6 +455,10 @@ PLAINROOT_WAYLAND_API void plainroot_wayland_window_destroy(
 PLAINROOT_WAYLAND_API int plainroot_wayland_window_get_state(
     const plainroot_wayland_window *window,
     plainroot_wayland_window_state_v1 *state);
+/* Returns the configured physical buffer extent on the display owner thread.
+ * State and input coordinates remain logical. Half pixels round up. */
+PLAINROOT_WAYLAND_API int plainroot_wayland_window_get_buffer_size_v1(
+    const plainroot_wayland_window *window, uint32_t *width, uint32_t *height);
 PLAINROOT_WAYLAND_API uint64_t plainroot_wayland_window_id(
     const plainroot_wayland_window *window);
 PLAINROOT_WAYLAND_API int plainroot_wayland_window_set_title(

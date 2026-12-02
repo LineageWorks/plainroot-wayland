@@ -78,6 +78,9 @@ struct plainroot_wayland_window {
   uint32_t maximum_height = 0;
   float scale = 1.0F;
   int32_t preferred_scale = 0;
+  struct wp_fractional_scale_v1 *fractional_scale = nullptr;
+  struct wp_viewport *viewport = nullptr;
+  uint32_t fractional_scale_units = 0;
   uint64_t generation = 1;
   uint64_t next_frame_sequence = 0;
   uint64_t pending_presentation_feedback_sequence = 0;
@@ -130,6 +133,11 @@ struct queued_event {
   std::unique_ptr<text_edit_batch> edit;
 };
 struct plainroot_wayland_display {
+  bool enable_fractional_scale = false;
+  struct wp_fractional_scale_manager_v1 *fractional_scale_manager = nullptr;
+  uint32_t fractional_scale_manager_name = 0;
+  struct wp_viewporter *viewporter = nullptr;
+  uint32_t viewporter_name = 0;
   zwp_text_input_manager_v3 *text_manager = nullptr;
   uint32_t text_manager_name = 0;
   zwp_text_input_v3 *text_input = nullptr;
@@ -219,6 +227,13 @@ plainroot_wayland_event_v1 make_event(uint32_t type,
                                     uint64_t window_id = 0,
                                     uint64_t output_id = 0) noexcept;
 void update_window_scale(plainroot_wayland_window *window);
+constexpr uint32_t fractional_scale_denominator = 120;
+void bind_scaling_global(plainroot_wayland_display *display, wl_registry *registry,
+                         uint32_t name, const char *interface);
+void remove_scaling_global(plainroot_wayland_display *display, uint32_t name);
+void attach_fractional_scale(plainroot_wayland_window *window);
+void release_fractional_scale(plainroot_wayland_window *window);
+void update_window_viewport(plainroot_wayland_window *window);
 void destroy_window(plainroot_wayland_window *window) noexcept;
 const xdg_surface_listener &xdg_surface_protocol_listener();
 const xdg_toplevel_listener &toplevel_protocol_listener();

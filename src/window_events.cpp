@@ -124,6 +124,7 @@ void destroy_window(plainroot_wayland_window *window) noexcept {
     xdg_surface_destroy(window->xdg);
     window->xdg = nullptr;
   }
+  release_fractional_scale(window);
   if (window->surface != nullptr) {
     wl_surface_destroy(window->surface);
     window->surface = nullptr;
@@ -182,12 +183,13 @@ void surface_configure(void *data, xdg_surface *surface, uint32_t serial) {
   const uint32_t next_height = window->pending_height > 0
                                    ? static_cast<uint32_t>(window->pending_height)
                                    : window->height;
-  if (!window->configured || next_width != window->width ||
-      next_height != window->height)
-    ++window->generation;
+  const bool size_changed = !window->configured || next_width != window->width ||
+                            next_height != window->height;
+  if (size_changed) ++window->generation;
   window->width = next_width;
   window->height = next_height;
   window->configured = true;
+  if (size_changed) update_window_viewport(window);
   window->suspended = window->pending_suspended;
   auto event = make_event(PLAINROOT_WAYLAND_EVENT_WINDOW_CONFIGURED, window->id);
   event.width = static_cast<int32_t>(window->width);
@@ -336,11 +338,16 @@ void update_window_scale(plainroot_wayland_window *window) {
         scale = std::max(scale, static_cast<float>(output->second->scale));
     }
   }
-  if (window->surface != nullptr && wl_surface_get_version(window->surface) < 3)
+  if (window->surface != nullptr && wl_surface_get_version(window->surface) <
+      WL_SURFACE_SET_BUFFER_SCALE_SINCE_VERSION)
     scale = 1.0F;
+  if (window->fractional_scale_units != 0)
+    scale = static_cast<float>(window->fractional_scale_units) /
+            fractional_scale_denominator;
   if (scale == window->scale) return;
   window->scale = scale;
-  if (window->surface != nullptr)
+  if (window->surface != nullptr && window->fractional_scale_units == 0 &&
+      wl_surface_get_version(window->surface) >= WL_SURFACE_SET_BUFFER_SCALE_SINCE_VERSION)
     wl_surface_set_buffer_scale(window->surface,
                                 std::max(1, static_cast<int32_t>(scale)));
   ++window->generation;

@@ -39,6 +39,8 @@ void registry_global(void *data, wl_registry *registry, uint32_t name,
                      const char *interface, uint32_t version) {
   auto *display = static_cast<plainroot_wayland_display *>(data);
   if (display == nullptr || interface == nullptr) return;
+  if (display->enable_fractional_scale)
+    bind_scaling_global(display, registry, name, interface);
 
   if (std::strcmp(interface, wl_compositor_interface.name) == 0 &&
       display->compositor == nullptr) {
@@ -211,6 +213,7 @@ void registry_global_remove(void *data, wl_registry *, uint32_t name) {
   auto *display = static_cast<plainroot_wayland_display *>(data);
   if (display == nullptr) return;
   remove_output(display, name);
+  remove_scaling_global(display, name);
   if (display->gesture_manager && display->gesture_manager_name == name)
     release_gesture_manager(display);
   if (display->text_manager && display->text_manager_name == name) {

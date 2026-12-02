@@ -1,7 +1,7 @@
 project(
   'plainroot-wayland',
   ['c', 'cpp'],
-  version: '0.10.0',
+  version: '0.11.0',
   license: 'LGPL-3.0-or-later',
   license_files: ['LICENSE', 'COPYING'],
   meson_version: '>= 1.3.0',
@@ -107,7 +107,29 @@ gestures_code = custom_target('pointer-gestures-private-code', input: gestures_x
   output: 'pointer-gestures-protocol.c',
   command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
 
+fractional_scale_xml = files(wayland_protocols_dep.get_variable('pkgdatadir') /
+  'staging/fractional-scale/fractional-scale-v1.xml')
+fractional_scale_header = custom_target('fractional-scale-client-header', input: fractional_scale_xml,
+  output: 'fractional-scale-client-protocol.h',
+  command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'])
+fractional_scale_code = custom_target('fractional-scale-private-code', input: fractional_scale_xml,
+  output: 'fractional-scale-protocol.c',
+  command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
+
+viewporter_xml = files(wayland_protocols_dep.get_variable('pkgdatadir') /
+  'stable/viewporter/viewporter.xml')
+viewporter_header = custom_target('viewporter-client-header', input: viewporter_xml,
+  output: 'viewporter-client-protocol.h',
+  command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'])
+viewporter_code = custom_target('viewporter-private-code', input: viewporter_xml,
+  output: 'viewporter-protocol.c',
+  command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
+
 wayland_protocol_sources = [
+  fractional_scale_header,
+  fractional_scale_code,
+  viewporter_header,
+  viewporter_code,
   gestures_header,
   gestures_code,
   text_input_header,
@@ -164,6 +186,7 @@ wayland_library = library(
     'src/activation.cpp',
     'src/display.cpp',
     'src/events.cpp',
+    'src/fractional_scale.cpp',
     'src/input.cpp',
     'src/text_input.cpp',
     'src/input_keyboard.cpp',

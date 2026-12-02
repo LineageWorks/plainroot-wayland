@@ -25,12 +25,13 @@ void layer_surface_configure(void *data, zwlr_layer_surface_v1 *surface,
   zwlr_layer_surface_v1_ack_configure(surface, serial);
   const uint32_t next_width = width > 0 ? width : window->width;
   const uint32_t next_height = height > 0 ? height : window->height;
-  if (!window->configured || next_width != window->width ||
-      next_height != window->height)
-    ++window->generation;
+  const bool size_changed = !window->configured || next_width != window->width ||
+                            next_height != window->height;
+  if (size_changed) ++window->generation;
   window->width = next_width;
   window->height = next_height;
   window->configured = true;
+  if (size_changed) update_window_viewport(window);
   auto event = make_event(PLAINROOT_WAYLAND_EVENT_WINDOW_CONFIGURED, window->id);
   event.width = static_cast<int32_t>(window->width);
   event.height = static_cast<int32_t>(window->height);
@@ -166,6 +167,7 @@ extern "C" int plainroot_wayland_layer_surface_create_v1(
       destroy_window(window.get());
       return 0;
     }
+    attach_fractional_scale(window.get());
     window->layer_surface = zwlr_layer_shell_v1_get_layer_surface(
         display->layer_shell, window->surface, output,
         static_cast<uint32_t>(options->layer),
