@@ -530,6 +530,10 @@ PLAINROOT_WAYLAND_API void *plainroot_wayland_window_native_surface(
 
 typedef void (*plainroot_wayland_activation_token_fn)(void *user_data, const char *token);
 
+/* Submit a launcher-supplied xdg-activation token for this window. */
+PLAINROOT_WAYLAND_API int plainroot_wayland_window_activate_v1(
+    plainroot_wayland_window *window, const char *token);
+
 /* Uses the client serial from the window's most recently delivered input.
  * Returns zero when no request was made. The token is borrowed for the
  * duration of the callback. Cancelling a pending ID suppresses the callback.

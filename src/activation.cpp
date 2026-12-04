@@ -51,3 +51,12 @@ extern "C" void plainroot_wayland_display_cancel_activation_token_v1(
   if (plainroot::wayland::internal::owner_thread(display))
     display->activation_requests.erase(request_id);
 }
+
+extern "C" int plainroot_wayland_window_activate_v1(
+    plainroot_wayland_window *window, const char *token) {
+  auto *display = window ? window->display : nullptr;
+  if (!plainroot::wayland::internal::owner_thread(display) || !token || !*token ||
+      !display->activation || !window->surface) return 0;
+  xdg_activation_v1_activate(display->activation, token, window->surface);
+  return 1;
+}
