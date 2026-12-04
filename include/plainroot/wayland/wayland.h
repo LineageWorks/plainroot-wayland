@@ -381,6 +381,17 @@ PLAINROOT_WAYLAND_API int plainroot_wayland_display_get_clipboard_text_v1(
 PLAINROOT_WAYLAND_API int plainroot_wayland_display_set_clipboard_text_v1(
     plainroot_wayland_display *display, const char *utf8, size_t utf8_length,
     char *error_buffer, size_t error_buffer_size);
+/* Transfer text/uri-list bytes, using the same ownership and timeout
+ * rules as the text calls. Reads require an actual URI-list offer; an absent
+ * URI-list offer succeeds with an empty result. URI-list sources also offer
+ * their bytes as plain text for interoperability. */
+PLAINROOT_WAYLAND_API int plainroot_wayland_display_get_clipboard_uri_list_v1(
+    plainroot_wayland_display *display, uint32_t timeout_milliseconds,
+    const char **utf8, size_t *utf8_length, char *error_buffer,
+    size_t error_buffer_size);
+PLAINROOT_WAYLAND_API int plainroot_wayland_display_set_clipboard_uri_list_v1(
+    plainroot_wayland_display *display, const char *utf8, size_t utf8_length,
+    char *error_buffer, size_t error_buffer_size);
 /* Set text from a completed regular file without loading it into memory. The
  * Wayland client duplicates input_fd; callers retain ownership and must keep
  * the file contents unchanged while this source owns the selection. Call from

@@ -1,4 +1,5 @@
 #include "internal.hpp"
+#include "clipboard_mime.hpp"
 
 #include <algorithm>
 #include <cerrno>
@@ -128,19 +129,11 @@ bool supported_text_mime(const char *mime_type) {
        std::strcmp(mime_type, "UTF8_STRING") == 0);
 }
 
-const char *select_text_mime(const plainroot_wayland_display *display) {
+const char *select_text_mime(const plainroot_wayland_display *display, bool uri_list) {
   if (display == nullptr || display->selection_offer == nullptr) return nullptr;
   const auto found = display->data_offers.find(display->selection_offer);
   if (found == display->data_offers.end()) return nullptr;
-  constexpr const char *preferred[] = {
-      "text/plain;charset=utf-8", "text/plain; charset=utf-8",
-      "text/plain", "UTF8_STRING"};
-  for (const char *candidate : preferred) {
-    if (std::find(found->second.begin(), found->second.end(), candidate) !=
-        found->second.end())
-      return candidate;
-  }
-  return nullptr;
+  return clipboard_offer_mime(found->second, uri_list);
 }
 
 void source_target(void *, wl_data_source *, const char *) {}
@@ -154,7 +147,8 @@ void source_send(void *data, wl_data_source *, const char *mime_type, int32_t fd
     if (fd >= 0) close(fd);
     return;
   }
-  if (!supported_text_mime(mime_type)) {
+  if (!supported_text_mime(mime_type) &&
+      !(source->uri_list && mime_type && std::strcmp(mime_type, "text/uri-list") == 0)) {
     close(fd);
     return;
   }
@@ -485,7 +479,7 @@ plainroot_wayland_clipboard_source::~plainroot_wayland_clipboard_source() {
   if (file_fd >= 0) close(file_fd);
 }
 
-extern "C" int plainroot_wayland_display_set_clipboard_text_v1(
+static int set_clipboard_data(bool uri_list,
     plainroot_wayland_display *display, const char *utf8, size_t utf8_length,
     char *error_buffer, size_t error_buffer_size) {
   using namespace plainroot::wayland::internal;
@@ -508,6 +502,7 @@ extern "C" int plainroot_wayland_display_set_clipboard_text_v1(
   try {
     auto source = std::make_unique<plainroot_wayland_clipboard_source>();
     source->display = display;
+    source->uri_list = uri_list;
     source->text.assign(utf8 == nullptr ? "" : utf8, utf8_length);
     source->object = wl_data_device_manager_create_data_source(
         display->data_device_manager);
@@ -522,6 +517,7 @@ extern "C" int plainroot_wayland_display_set_clipboard_text_v1(
                 "unable to create a Wayland clipboard source");
       return 0;
     }
+    if (uri_list) wl_data_source_offer(source->object, "text/uri-list");
     wl_data_source_offer(source->object, "text/plain;charset=utf-8");
     wl_data_source_offer(source->object, "text/plain; charset=utf-8");
     wl_data_source_offer(source->object, "text/plain");
@@ -625,7 +621,7 @@ extern "C" int plainroot_wayland_display_set_clipboard_file_v1(
   }
 }
 
-extern "C" int plainroot_wayland_display_get_clipboard_text_v1(
+static int get_clipboard_data(bool uri_list,
     plainroot_wayland_display *display, uint32_t timeout_milliseconds,
     const char **utf8, size_t *utf8_length, char *error_buffer,
     size_t error_buffer_size) {
@@ -659,6 +655,7 @@ extern "C" int plainroot_wayland_display_get_clipboard_text_v1(
           display->current_clipboard_source);
       if (source != display->clipboard_sources.end()) {
         const auto &clipboard_source = *source->second;
+        if (!clipboard_source_supports(clipboard_source.uri_list, uri_list)) return 1;
         if (clipboard_source.file_fd >= 0) {
           if (clipboard_source.file_size > kMaximumClipboardBytes) {
             set_error(error_buffer, error_buffer_size,
@@ -693,7 +690,7 @@ extern "C" int plainroot_wayland_display_get_clipboard_text_v1(
         return 1;
       }
     }
-    const char *mime_type = select_text_mime(display);
+    const char *mime_type = select_text_mime(display, uri_list);
     if (mime_type == nullptr || display->selection_offer == nullptr) {
       *utf8 = display->received_clipboard_text.c_str();
       return 1;
@@ -734,4 +731,30 @@ extern "C" int plainroot_wayland_display_get_clipboard_text_v1(
               "unable to allocate received clipboard text");
     return 0;
   }
+}
+
+extern "C" int plainroot_wayland_display_get_clipboard_text_v1(
+    plainroot_wayland_display *display, uint32_t timeout_milliseconds,
+    const char **utf8, size_t *utf8_length, char *error_buffer,
+    size_t error_buffer_size) {
+  return get_clipboard_data(false, display, timeout_milliseconds, utf8, utf8_length, error_buffer, error_buffer_size);
+}
+
+extern "C" int plainroot_wayland_display_get_clipboard_uri_list_v1(
+    plainroot_wayland_display *display, uint32_t timeout_milliseconds,
+    const char **utf8, size_t *utf8_length, char *error_buffer,
+    size_t error_buffer_size) {
+  return get_clipboard_data(true, display, timeout_milliseconds, utf8, utf8_length, error_buffer, error_buffer_size);
+}
+
+extern "C" int plainroot_wayland_display_set_clipboard_text_v1(
+    plainroot_wayland_display *display, const char *utf8, size_t utf8_length,
+    char *error_buffer, size_t error_buffer_size) {
+  return set_clipboard_data(false, display, utf8, utf8_length, error_buffer, error_buffer_size);
+}
+
+extern "C" int plainroot_wayland_display_set_clipboard_uri_list_v1(
+    plainroot_wayland_display *display, const char *utf8, size_t utf8_length,
+    char *error_buffer, size_t error_buffer_size) {
+  return set_clipboard_data(true, display, utf8, utf8_length, error_buffer, error_buffer_size);
 }

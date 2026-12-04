@@ -104,6 +104,7 @@ struct plainroot_wayland_clipboard_source {
   plainroot_wayland_display *display = nullptr;
   wl_data_source *object = nullptr;
   std::string text;
+  bool uri_list = false;
   int file_fd = -1;
   uint64_t file_size = 0;
 };
