@@ -219,6 +219,8 @@ struct plainroot_wayland_display {
 
 namespace plainroot::wayland::internal {
 
+uint32_t current_modifiers(const plainroot_wayland_display *display);
+
 void set_error(char *buffer, size_t size, const char *message);
 void set_error(char *buffer, size_t size, const std::string &message);
 bool owner_thread(const plainroot_wayland_display *display);

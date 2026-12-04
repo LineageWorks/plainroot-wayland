@@ -4,8 +4,6 @@
 #include <unistd.h>
 
 namespace plainroot::wayland::internal {
-namespace {
-
 uint32_t current_modifiers(const plainroot_wayland_display *display) {
   if (display == nullptr || display->key_state == nullptr ||
       display->keymap == nullptr)
@@ -23,6 +21,8 @@ uint32_t current_modifiers(const plainroot_wayland_display *display) {
   if (active(XKB_MOD_NAME_NUM)) result |= PLAINROOT_WAYLAND_MODIFIER_NUM_LOCK;
   return result;
 }
+
+namespace {
 
 bool repeatable(const plainroot_wayland_display *display, uint32_t key) {
   return display->keymap && key <= UINT32_MAX - 8 &&

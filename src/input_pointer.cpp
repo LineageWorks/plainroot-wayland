@@ -190,6 +190,7 @@ void pointer_button(void *data, wl_pointer *, uint32_t serial, uint32_t time,
   auto event = make_event(PLAINROOT_WAYLAND_EVENT_POINTER_BUTTON, window->id);
   event.time_milliseconds = time;
   event.code = button;
+  event.modifiers = current_modifiers(display);
   if (window->pointer_press_code == button) {
     event.input_serial = window->pointer_press_serial;
     if (state != WL_POINTER_BUTTON_STATE_PRESSED) window->pointer_press_serial = 0;
