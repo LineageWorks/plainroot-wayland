@@ -29,11 +29,22 @@
 #include <vector>
 
 struct plainroot_wayland_output_state {
+  struct LogicalGeometry {
+    bool has_position = false;
+    int32_t x = 0;
+    int32_t y = 0;
+    uint32_t width = 0;
+    uint32_t height = 0;
+    bool operator==(const LogicalGeometry &) const = default;
+  };
+
   plainroot_wayland_display *display = nullptr;
   uint32_t global_name = 0;
   uint32_t version = 1;
   uint64_t id = 0;
   wl_output *object = nullptr;
+  struct zxdg_output_v1 *xdg_output = nullptr;
+  LogicalGeometry logical, pending_logical;
   int32_t x = 0;
   int32_t y = 0;
   int32_t width = 0;
@@ -139,6 +150,8 @@ struct plainroot_wayland_display {
   uint32_t fractional_scale_manager_name = 0;
   struct wp_viewporter *viewporter = nullptr;
   uint32_t viewporter_name = 0;
+  struct zxdg_output_manager_v1 *xdg_output_manager = nullptr;
+  uint32_t xdg_output_manager_name = 0;
   zwp_text_input_manager_v3 *text_manager = nullptr;
   uint32_t text_manager_name = 0;
   zwp_text_input_v3 *text_input = nullptr;

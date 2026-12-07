@@ -1,5 +1,6 @@
 #include "internal.hpp"
 #include "pointer-gestures-client-protocol.h"
+#include "xdg-output-client-protocol.h"
 
 #include <algorithm>
 #include <cstring>
@@ -33,6 +34,47 @@ void output_changed(plainroot_wayland_output_state *output) {
   enqueue(output->display, event);
 }
 
+constexpr uint32_t kXdgOutputUsesWlDone = 3;
+
+const zxdg_output_v1_listener logical_output_listener{
+    [](void *data, zxdg_output_v1 *, int32_t x, int32_t y) {
+      auto &geometry = static_cast<plainroot_wayland_output_state *>(data)->pending_logical;
+      geometry.has_position = true;
+      geometry.x = x;
+      geometry.y = y;
+    },
+    [](void *data, zxdg_output_v1 *, int32_t width, int32_t height) {
+      if (width <= 0 || height <= 0) return;
+      auto &geometry = static_cast<plainroot_wayland_output_state *>(data)->pending_logical;
+      geometry.width = static_cast<uint32_t>(width);
+      geometry.height = static_cast<uint32_t>(height);
+    },
+    [](void *data, zxdg_output_v1 *object) {
+      auto *output = static_cast<plainroot_wayland_output_state *>(data);
+      if (zxdg_output_v1_get_version(object) < kXdgOutputUsesWlDone &&
+          output->logical != output->pending_logical) {
+        output->logical = output->pending_logical;
+        output_changed(output);
+      }
+    },
+    [](void *, zxdg_output_v1 *, const char *) {},
+    [](void *, zxdg_output_v1 *, const char *) {},
+};
+
+void attach_logical_output(plainroot_wayland_output_state *output) {
+  auto *manager = output->display->xdg_output_manager;
+  if (manager == nullptr || output->xdg_output != nullptr ||
+      (output->version < 2 &&
+       zxdg_output_manager_v1_get_version(manager) >= kXdgOutputUsesWlDone))
+    return;
+  auto *object = zxdg_output_manager_v1_get_xdg_output(manager, output->object);
+  if (object == nullptr) return;
+  if (zxdg_output_v1_add_listener(object, &logical_output_listener, output) == 0)
+    output->xdg_output = object;
+  else
+    zxdg_output_v1_destroy(object);
+}
+
 }  // namespace
 
 void registry_global(void *data, wl_registry *registry, uint32_t name,
@@ -42,6 +84,18 @@ void registry_global(void *data, wl_registry *registry, uint32_t name,
   if (display->enable_fractional_scale)
     bind_scaling_global(display, registry, name, interface);
 
+  if (std::strcmp(interface, zxdg_output_manager_v1_interface.name) == 0 &&
+      display->xdg_output_manager == nullptr) {
+    display->xdg_output_manager = static_cast<zxdg_output_manager_v1 *>(
+        wl_registry_bind(registry, name, &zxdg_output_manager_v1_interface,
+                         std::min(version, kXdgOutputUsesWlDone)));
+    if (display->xdg_output_manager != nullptr) {
+      display->xdg_output_manager_name = name;
+      for (auto &[id, output] : display->outputs)
+        attach_logical_output(output.get());
+    }
+    return;
+  }
   if (std::strcmp(interface, wl_compositor_interface.name) == 0 &&
       display->compositor == nullptr) {
     const uint32_t bind_version =
@@ -181,6 +235,7 @@ void registry_global(void *data, wl_registry *registry, uint32_t name,
     if (output->object == nullptr) return;
 
     const auto id = output->id;
+    auto *registered = output.get();
     if (wl_output_add_listener(output->object, &output_listener,
                                output.get()) != 0) {
       wl_output_destroy(output->object);
@@ -203,6 +258,7 @@ void registry_global(void *data, wl_registry *registry, uint32_t name,
       display->event_allocation_failed = true;
       return;
     }
+    attach_logical_output(registered);
     enqueue(display, make_event(PLAINROOT_WAYLAND_EVENT_OUTPUT_ADDED, 0, id));
   } catch (...) {
     display->event_allocation_failed = true;
@@ -214,6 +270,12 @@ void registry_global_remove(void *data, wl_registry *, uint32_t name) {
   if (display == nullptr) return;
   remove_output(display, name);
   remove_scaling_global(display, name);
+  if (display->xdg_output_manager != nullptr &&
+      display->xdg_output_manager_name == name) {
+    zxdg_output_manager_v1_destroy(display->xdg_output_manager);
+    display->xdg_output_manager = nullptr;
+    display->xdg_output_manager_name = 0;
+  }
   if (display->gesture_manager && display->gesture_manager_name == name)
     release_gesture_manager(display);
   if (display->text_manager && display->text_manager_name == name) {
@@ -247,6 +309,8 @@ void remove_output(plainroot_wayland_display *display, uint32_t global_name) {
   if (output_it == display->outputs.end()) return;
 
   auto *output = output_it->second.get();
+  if (output->xdg_output != nullptr)
+    zxdg_output_v1_destroy(output->xdg_output);
   if (output->object != nullptr) {
     display->output_objects.erase(output->object);
     wl_output_destroy(output->object);
@@ -295,6 +359,9 @@ void output_mode(void *data, wl_output *, uint32_t flags, int32_t width,
 void output_done(void *data, wl_output *) {
   auto *output = static_cast<plainroot_wayland_output_state *>(data);
   if (output == nullptr) return;
+  if (output->xdg_output != nullptr &&
+      zxdg_output_v1_get_version(output->xdg_output) >= kXdgOutputUsesWlDone)
+    output->logical = output->pending_logical;
   output->ready = true;
   output_changed(output);
 }

@@ -1,4 +1,5 @@
 #include "internal.hpp"
+#include "xdg-output-client-protocol.h"
 
 #include <algorithm>
 #include <chrono>
@@ -35,9 +36,12 @@ void destroy_display(plainroot_wayland_display *display) noexcept {
     wl_data_device_manager_destroy(display->data_device_manager);
   display->data_device_manager = nullptr;
   for (auto &[id, output] : display->outputs) {
+    if (output->xdg_output != nullptr) zxdg_output_v1_destroy(output->xdg_output);
     if (output->object != nullptr) wl_output_destroy(output->object);
   }
   display->outputs.clear();
+  if (display->xdg_output_manager != nullptr)
+    zxdg_output_manager_v1_destroy(display->xdg_output_manager);
   if (display->layer_shell != nullptr) {
     if (display->layer_shell_version >= 3)
       zwlr_layer_shell_v1_destroy(display->layer_shell);

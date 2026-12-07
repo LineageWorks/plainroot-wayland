@@ -116,8 +116,8 @@ int plainroot_wayland_display_get_output(
   std::advance(it, static_cast<ptrdiff_t>(index));
   const auto &source = *it->second;
   output->output_id = source.id;
-  output->x = source.x;
-  output->y = source.y;
+  output->x = source.logical.has_position ? source.logical.x : source.x;
+  output->y = source.logical.has_position ? source.logical.y : source.y;
   output->width_pixels = source.width > 0 ? source.width : 0;
   output->height_pixels = source.height > 0 ? source.height : 0;
   uint32_t logical_width = output->width_pixels / source.scale;
@@ -127,8 +127,8 @@ int plainroot_wayland_display_get_output(
       source.transform == WL_OUTPUT_TRANSFORM_FLIPPED_90 ||
       source.transform == WL_OUTPUT_TRANSFORM_FLIPPED_270)
     std::swap(logical_width, logical_height);
-  output->width_logical = logical_width;
-  output->height_logical = logical_height;
+  output->width_logical = source.logical.width != 0 ? source.logical.width : logical_width;
+  output->height_logical = source.logical.height != 0 ? source.logical.height : logical_height;
   output->scale = source.scale;
   output->refresh_millihertz = source.refresh;
   output->transform = source.transform;

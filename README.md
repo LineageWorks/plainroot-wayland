@@ -34,6 +34,12 @@ scaling otherwise. Window state and input retain logical coordinates. Use
 `plainroot_wayland_window_get_buffer_size_v1()` for the physical buffer extent
 and recheck it when the window size or scale changes.
 
+Output snapshots use the compositor's logical position and extent from
+`zxdg_output_manager_v1` when available. Otherwise they use the core
+`wl_output` position and the mode's extent adjusted for integer scale and
+orientation. Physical mode dimensions and integer buffer scale remain
+available in both cases.
+
 Keyboard press events report whether the current XKB map permits repetition.
 When a client repeat timer fires, `plainroot_wayland_window_resolve_key_repeat_v1()`
 translates the held evdev key using current focus, modifiers and layout. On

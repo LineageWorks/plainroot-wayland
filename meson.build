@@ -125,7 +125,18 @@ viewporter_code = custom_target('viewporter-private-code', input: viewporter_xml
   output: 'viewporter-protocol.c',
   command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
 
+xdg_output_xml = files(wayland_protocols_dep.get_variable('pkgdatadir') /
+  'unstable/xdg-output/xdg-output-unstable-v1.xml')
+xdg_output_header = custom_target('xdg-output-client-header', input: xdg_output_xml,
+  output: 'xdg-output-client-protocol.h',
+  command: [wayland_scanner, 'client-header', '@INPUT@', '@OUTPUT@'])
+xdg_output_code = custom_target('xdg-output-private-code', input: xdg_output_xml,
+  output: 'xdg-output-protocol.c',
+  command: [wayland_scanner, 'private-code', '@INPUT@', '@OUTPUT@'])
+
 wayland_protocol_sources = [
+  xdg_output_header,
+  xdg_output_code,
   fractional_scale_header,
   fractional_scale_code,
   viewporter_header,
@@ -277,6 +288,18 @@ test('Wayland live keyboard repeat state', keyboard_repeat_test)
 
 server_dep = dependency('wayland-server', required: get_option('build_tests'))
 if server_dep.found()
+  xdg_output_server_header = custom_target('xdg-output-server-header', input: xdg_output_xml,
+    output: 'xdg-output-server-protocol.h',
+    command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'])
+  output_geometry_test = executable('plainroot-wayland-output-geometry-test',
+    ['tests/output_geometry.cpp', xdg_output_server_header, text_input_header, xdg_shell_header,
+     xdg_foreign_header, activation_header, presentation_time_header, layer_shell_header],
+    objects: wayland_library.extract_all_objects(recursive: true),
+    include_directories: include_directories('include', 'src', '.'),
+    dependencies: [wayland_dep, wayland_cursor_dep, xkbcommon_dep, threads_dep, server_dep],
+    cpp_args: wayland_cpp_args, build_by_default: get_option('build_tests'))
+  test('Wayland logical output geometry and integer fallback', output_geometry_test, timeout: 10)
+
   gestures_server_header = custom_target('pointer-gestures-server-header', input: gestures_xml,
     output: 'pointer-gestures-server-protocol.h',
     command: [wayland_scanner, 'server-header', '@INPUT@', '@OUTPUT@'])
